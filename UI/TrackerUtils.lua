@@ -317,6 +317,7 @@ function addon:GetOrCreateButton(parent)
     end
     if btn.itemButton then
         btn.itemButton.itemLink = nil
+        btn.itemButton.questID = nil
         btn.itemButton:Hide()
         -- Clear the reference itself, not just its state: the secure-button pool is
         -- indexed by a flat per-render counter, so a stale (but non-nil) reference here

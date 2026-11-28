@@ -154,9 +154,31 @@ local function OnPOIClick(self)
     end
 end
 
+-- The item's own tooltip, as the game's quest item button shows it: the quest-log
+-- form first (it carries the quest's live charges and use text), then the plain item
+-- link. The log index is looked up now, since the log may have reordered since the
+-- row was rendered.
 local function OnItemEnter(self)
-    if not self.itemLink then return end
+    if not self.itemLink and not self.questID then return end
     local tooltip = addon:AcquireTooltip(self, "ANCHOR_RIGHT")
+
+    local logIndex = self.questID and C_QuestLog.GetLogIndexForQuestID(self.questID)
+    if logIndex and logIndex > 0 and tooltip.SetQuestLogSpecialItem then
+        pcall(tooltip.SetQuestLogSpecialItem, tooltip, logIndex)
+    end
+    if tooltip:NumLines() == 0 and self.itemLink then
+        pcall(tooltip.SetHyperlink, tooltip, self.itemLink)
+    end
+    if tooltip:NumLines() > 0 then
+        tooltip:Show()
+        return
+    end
+
+    -- Neither filled the tooltip (item data not cached yet): name and hint.
+    if not self.itemLink then
+        tooltip:Hide()
+        return
+    end
     local itemName
     if GetItemInfo then
         local ok, name = pcall(GetItemInfo, self.itemLink)
@@ -319,6 +341,7 @@ function addon:RenderTrackableItem(parent, item, yOffset, indent)
             secureBtn:SetAttribute("item", nil)
         end
         secureBtn.itemLink = itemData.link
+        secureBtn.questID = item.id
 
         if not secureBtn._handlersBound then
             secureBtn:SetScript("OnEnter", OnItemEnter)
@@ -390,6 +413,7 @@ function addon:RenderTrackableItem(parent, item, yOffset, indent)
     else
         if button.itemButton then
             button.itemButton.itemLink = nil
+            button.itemButton.questID = nil
             button.itemButton:Hide()
             button.itemButton = nil
         end
