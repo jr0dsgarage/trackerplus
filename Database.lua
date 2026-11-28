@@ -126,6 +126,7 @@ local DEFAULTS = {
     autoMinimizeHeaders = false, -- Collapse quest zone headers except the current zone and quest areas we stand in
     autoTrackNearby = false, -- Track quests in the current zone / quest areas we stand in (Data/AutoTrackQuests.lua)
     autoTrackFill = false,   -- ...and fill the remaining watch slots with the closest other quests
+    trackCompletedQuests = false, -- Track every quest ready to turn in, ahead of auto-track's (also Data/AutoTrackQuests.lua)
 
     -- Spoken integration (only offered while Spoken Quests is loaded; see UI/SpokenPlayButton.lua)
     spokenPlayButton = true,             -- Play button on quest rows that a voice pack reads
@@ -259,7 +260,9 @@ end
 
 -- Reset settings to defaults
 function addon:ResetDatabase()
-    -- Auto-track defaults to off: hand back the quests it added and stop its timer.
+    -- Auto-track and Track completed quests default to off: hand back the quests they
+    -- added and stop their timer.
+    addon:SetTrackCompleted(false)
     addon:SetAutoTrack(false)
 
     TrackerPlusDB.settings = DeepCopy(DEFAULTS)

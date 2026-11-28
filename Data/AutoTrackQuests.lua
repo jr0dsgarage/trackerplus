@@ -2,9 +2,14 @@
 local addonName, addon = ...
 
 -- Auto-track: keeps the game's watched-quest list on the quests around the player.
+-- Track completed quests: keeps every quest that's ready to turn in on it.
 --
--- While on (title bar button, or Settings > Quest Tracking), every TICK_SECONDS the
--- quest log is ranked:
+-- Each is turned on from its own title bar button (or Settings > Quest Tracking), and
+-- while either is on, every TICK_SECONDS the quest log is ranked:
+--   0. with Track completed quests on: every quest ready to turn in, nearest first.
+--      First of all, so with auto fill on they get the slots and the fill takes what's
+--      left.
+--   With auto-track on:
 --   1. quests whose shaded map area (quest blob) the player is standing in, and in a
 --      dungeon or raid, the quests filed under that instance's quest log header (many
 --      instances have no map, so their quests can't be placed by pin)
@@ -40,6 +45,13 @@ local addonName, addon = ...
 --
 -- Turning auto-track off unwatches the quests it watched itself and forgets the rest
 -- of its list: quests the game watched stay watched.
+--
+-- Track completed quests on its own (auto-track off) uses the same ledger for the
+-- quests it watches, but claims nothing: every other watch is left exactly as it is.
+-- With nothing claimed, the player untracking one of those is noticed from the
+-- completed quests watched on the previous pass (completedWatched), and the quest is
+-- declined like one of auto-track's. Turning it off unwatches the quests it watched,
+-- unless auto-track still wants them.
 
 local pairs, ipairs, wipe, sort = pairs, ipairs, wipe, table.sort
 local huge = math.huge
@@ -142,6 +154,11 @@ local luaWatches = {}
 -- the last pass. GetTime() doesn't change within a frame.
 local questEventFrames = {}
 
+-- With Track completed quests on, the quests ready to turn in that were watched at the
+-- end of the last pass, whoever watched them: questID -> true. One that's still ready
+-- but no longer watched was untracked by the player.
+local completedWatched = {}
+
 -- Clients that tell the two kinds of watch apart mark the ones the game makes on its
 -- own as automatic, so an automatic watch is never the player's.
 local WATCH_TYPES = Enum and Enum.QuestWatchType
@@ -182,6 +199,21 @@ end
 
 local function Locked()
     return addon.charDB and addon.charDB.autoTrackLocked or EMPTY
+end
+
+local function IsAutoTrackOn()
+    return addon.db and addon.db.autoTrackNearby and addon.db.enabled
+end
+
+local function IsTrackCompletedOn()
+    return addon.db and addon.db.trackCompletedQuests and addon.db.enabled
+end
+
+-- A quest with every objective done, waiting to be handed in. A failed quest isn't,
+-- whatever IsComplete says about it.
+local function IsReadyToTurnIn(questID)
+    return C_QuestLog.IsComplete(questID) == true
+        and not (C_QuestLog.IsFailed and C_QuestLog.IsFailed(questID))
 end
 
 -- The quests auto-track deals with: the log's ordinary quests. World quests, bonus
@@ -237,10 +269,11 @@ local function CompareCandidates(a, b)
     return a.questID < b.questID -- stable, so equal ranks never trade places
 end
 
--- Fills `candidates` with every quest in the log auto-track may watch, each with its
--- tier and a ranking distance. Quests on no tier are left out. `headers` is
--- GetInstanceHeaders()'s answer.
-local function CollectCandidates(fill, ledger, headers)
+-- Fills `candidates` with every quest in the log the pass may watch, each with its
+-- tier and a ranking distance. Quests on no tier are left out. `nearby` (auto-track),
+-- `fill` (its auto fill) and `completed` (Track completed quests) say which tiers are
+-- on. `headers` is GetInstanceHeaders()'s answer.
+local function CollectCandidates(nearby, fill, completed, ledger, headers)
     ReleaseCandidates()
     local numEntries = C_QuestLog.GetNumQuestLogEntries()
     local playerZoneMapID = GetZoneMapID(C_Map.GetBestMapForUnit("player"))
@@ -254,7 +287,11 @@ local function CollectCandidates(fill, ledger, headers)
             elseif IsOrdinaryQuest(info) then
                 local questID = info.questID
                 local tier
-                if underInstanceHeader
+                if completed and IsReadyToTurnIn(questID) then
+                    tier = 0
+                elseif not nearby then
+                    tier = nil -- only completed quests are wanted
+                elseif underInstanceHeader
                     or (IsInsideQuestBlob and IsInsideQuestBlob(questID) == true) then
                     tier = 1
                 elseif playerZoneMapID and GetQuestZoneMapID(questID) == playerZoneMapID then
@@ -282,6 +319,8 @@ end
 -- Untracks a quest we hold. Returns true if the watch list changed.
 local function Release(questID, ledger)
     ledger[questID] = nil
+    -- Our own untrack, not the player's (see completedWatched).
+    completedWatched[questID] = nil
     if IsWatched(questID) then
         C_QuestLog.RemoveQuestWatch(questID)
         return true
@@ -298,9 +337,11 @@ local function ForgetDeclined(questID, ledger)
     end
 end
 
--- One ranking pass: works out which quests should be watched and makes it so.
+-- One ranking pass: works out which quests should be watched and makes it so. Serves
+-- auto-track and Track completed quests, whichever are on.
 function addon:RunAutoTrackPass()
-    if not (self.db and self.db.autoTrackNearby and self.db.enabled) then return end
+    local nearby, completed = IsAutoTrackOn(), IsTrackCompletedOn()
+    if not (nearby or completed) then return end
     -- Nothing reliable to rank against during a loading screen. Dungeons and raids
     -- often have no map at all, but their quests are found by header instead.
     local headers = GetInstanceHeaders()
@@ -335,9 +376,12 @@ function addon:RunAutoTrackPass()
             if not declined[questID] then declined[questID] = true end
         elseif declined[questID] then
             -- Watched again. Tracked by the player's hand, it's theirs now; otherwise
-            -- (the game watched it) it's still ours.
+            -- (the game watched it) it's still ours. With auto-track off nothing tells
+            -- the two apart, so it's left to whoever watched it: not ours to untrack.
             declined[questID] = nil
-            if WasTrackedByHand(questID) then
+            if not nearby then
+                ledger[questID] = nil
+            elseif WasTrackedByHand(questID) then
                 ledger[questID] = nil
                 locked[questID] = true
                 changed = true
@@ -354,6 +398,14 @@ function addon:RunAutoTrackPass()
             declined[questID] = true
         end
     end
+    -- A completed quest on neither list that the player untracked is left alone the
+    -- same way. Only happens with auto-track off: it claims every watched quest.
+    for questID in pairs(completedWatched) do
+        if not declined[questID] and InLog(questID) and not IsWatched(questID)
+            and IsReadyToTurnIn(questID) then
+            declined[questID] = true
+        end
+    end
     for questID in pairs(declined) do
         if not InLog(questID) then declined[questID] = nil end
     end
@@ -364,19 +416,22 @@ function addon:RunAutoTrackPass()
         end
     end
 
-    -- Claim every watched quest that's on neither list.
-    for i = 1, numEntries do
-        local info = C_QuestLog.GetInfo(i)
-        if info and IsOrdinaryQuest(info) then
-            local questID = info.questID
-            if not ledger[questID] and not locked[questID] and IsWatched(questID) then
-                if IsPlayersWatch(questID) then
-                    locked[questID] = true
-                else
-                    ledger[questID] = "game"
+    -- Claim every watched quest that's on neither list. Auto-track only: Track
+    -- completed quests on its own leaves every watch but its own alone.
+    if nearby then
+        for i = 1, numEntries do
+            local info = C_QuestLog.GetInfo(i)
+            if info and IsOrdinaryQuest(info) then
+                local questID = info.questID
+                if not ledger[questID] and not locked[questID] and IsWatched(questID) then
+                    if IsPlayersWatch(questID) then
+                        locked[questID] = true
+                    else
+                        ledger[questID] = "game"
+                    end
+                    declined[questID] = nil
+                    changed = true
                 end
-                declined[questID] = nil
-                changed = true
             end
         end
     end
@@ -387,7 +442,7 @@ function addon:RunAutoTrackPass()
         end
     end
 
-    CollectCandidates(self.db.autoTrackFill, ledger, headers)
+    CollectCandidates(nearby, nearby and self.db.autoTrackFill, completed, ledger, headers)
     sort(candidates, CompareCandidates)
 
     -- Slots: the cap less everything watched that isn't ours. Every ledger quest
@@ -400,6 +455,8 @@ function addon:RunAutoTrackPass()
 
     wipe(desired)
     wipe(nearNow)
+    -- Completed quests (tier 0) count as near too: one the player untracked is left
+    -- alone while it's still ready to turn in, or until they change zone.
     for _, entry in ipairs(candidates) do
         local questID = entry.questID
         if entry.tier <= 2 then nearNow[questID] = true end
@@ -439,6 +496,14 @@ function addon:RunAutoTrackPass()
         end
     end
 
+    -- Tier 0 holds every quest ready to turn in, ranked or not.
+    wipe(completedWatched)
+    for _, entry in ipairs(candidates) do
+        if entry.tier == 0 and IsWatched(entry.questID) then
+            completedWatched[entry.questID] = true
+        end
+    end
+
     ReleaseCandidates()
     wipe(luaWatches)
     wipe(questEventFrames)
@@ -448,31 +513,34 @@ function addon:RunAutoTrackPass()
     end
 end
 
--- Unwatches every quest auto-track watched itself (except the focused one, which stays
+-- Unwatches every quest the pass watched itself (except the focused one, which stays
 -- watched) and forgets the rest of its list: quests the game watched stay watched.
-local function ReleaseAll()
+-- With keepCompleted (auto-track turned off while Track completed quests stays on) the
+-- completed quests it watched are kept, and so are the quests the player untracked.
+local function ReleaseAll(keepCompleted)
     local ledger = Ledger()
     local focused = GetFocusedQuestID()
     local changed = false
     for questID, source in pairs(ledger) do
-        if source == true and questID ~= focused then
+        if keepCompleted and source == true and IsReadyToTurnIn(questID) then
+            -- Still wanted: Track completed quests keeps it.
+        elseif source == true and questID ~= focused then
             changed = Release(questID, ledger) or changed
         else
             ledger[questID] = nil
         end
     end
-    wipe(declined)
+    if not keepCompleted then
+        wipe(declined)
+        wipe(completedWatched)
+        lastZone = nil
+    end
     wipe(accepted)
     wipe(luaWatches)
     wipe(questEventFrames)
-    lastZone = nil
     if changed then
         addon:RequestUpdate("quests")
     end
-end
-
-local function IsAutoTrackOn()
-    return addon.db and addon.db.autoTrackNearby and addon.db.enabled
 end
 
 local eventFrame = CreateFrame("Frame")
@@ -518,15 +586,19 @@ local function RefreshButtons()
     if not frame then return end
     if frame.autoTrackBtn and frame.autoTrackBtn.UpdateColor then frame.autoTrackBtn.UpdateColor() end
     if frame.autoMinBtn and frame.autoMinBtn.UpdateColor then frame.autoMinBtn.UpdateColor() end
-    -- The Settings checkbox, if the panel has been built (it re-reads on show anyway).
-    local check = _G[addonName .. "autoTrackNearbyCheck"]
-    if check then check:SetChecked(addon.db.autoTrackNearby and true or false) end
+    if frame.completedBtn and frame.completedBtn.UpdateColor then frame.completedBtn.UpdateColor() end
+    -- The Settings checkboxes, if the panel has been built (they re-read on show anyway).
+    for _, key in ipairs({ "autoTrackNearby", "trackCompletedQuests" }) do
+        local check = _G[addonName .. key .. "Check"]
+        if check then check:SetChecked(addon.db[key] and true or false) end
+    end
 end
 
--- Starts or stops the timer to match the setting. Called once at login. The lists are
--- left for the first pass to check: at login the watch list may not be filled in yet.
+-- Starts or stops the timer to match the settings: it runs while auto-track or Track
+-- completed quests is on. Called once at login. The lists are left for the first pass
+-- to check: at login the watch list may not be filled in yet.
 function addon:UpdateAutoTrackWatcher()
-    if self.db.autoTrackNearby then
+    if self.db.autoTrackNearby or self.db.trackCompletedQuests then
         if not ticker then
             ticker = C_Timer.NewTicker(TICK_SECONDS, Tick)
         end
@@ -538,16 +610,43 @@ function addon:UpdateAutoTrackWatcher()
 end
 
 -- Turns auto-track on (tracking every nearby quest straight away) or off (untracking
--- the quests it added, leaving the player's own).
+-- the quests it added, leaving the player's own, and any completed quests Track
+-- completed quests still wants).
 function addon:SetAutoTrack(enabled)
     enabled = enabled and true or false
     self.db.autoTrackNearby = enabled
 
+    self:UpdateAutoTrackWatcher()
     if enabled then
-        self:UpdateAutoTrackWatcher()
         self:RunAutoTrackPass()
     else
-        self:UpdateAutoTrackWatcher()
+        local keepCompleted = IsTrackCompletedOn()
+        ReleaseAll(keepCompleted)
+        -- The slots auto-track gave up may fit completed quests that didn't fit before.
+        if keepCompleted then self:RunAutoTrackPass() end
+    end
+    self:RequestUpdate("quests")
+end
+
+-- Turns Track completed quests on (tracking every quest ready to turn in straight away,
+-- including ones the player untracked earlier) or off (untracking the ones it added,
+-- unless auto-track still wants them).
+function addon:SetTrackCompleted(enabled)
+    enabled = enabled and true or false
+    self.db.trackCompletedQuests = enabled
+
+    self:UpdateAutoTrackWatcher()
+    wipe(completedWatched)
+    if enabled then
+        local ledger = Ledger()
+        for questID in pairs(declined) do
+            if IsReadyToTurnIn(questID) then ForgetDeclined(questID, ledger) end
+        end
+        self:RunAutoTrackPass()
+    elseif IsAutoTrackOn() then
+        -- Ranked again without tier 0: completed quests auto-track doesn't want go.
+        self:RunAutoTrackPass()
+    else
         ReleaseAll()
     end
     self:RequestUpdate("quests")

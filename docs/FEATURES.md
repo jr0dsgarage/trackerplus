@@ -12,6 +12,7 @@ Here's what it does.
 - **Quest level and party count.** Each quest can show its level, like `[28+]` for a group quest, and `(+2)` when two party members are also on it. Hover it to see who, in class colors.
 - **Quest area marker.** When you're standing inside the area the map shades for a quest, that quest's row lights up. There are several styles: stripe, bracket, outline, tint, gradient, or a Battle.net friend card.
 - **Auto-track nearby quests.** One button tracks the quests whose map pins are in your zone, plus the quest areas you're standing in (or, in a dungeon or raid, that instance's quests), and untracks them when you leave. Optionally fills the rest of your tracking slots with your closest quests. Quests you tracked yourself are never touched.
+- **Track completed quests.** One button tracks every quest that's ready to turn in. With auto-track's auto fill on, completed quests get your tracking slots first and the fill takes the rest.
 - **Auto-minimize zones.** One button collapses every zone header except the one you're in. Zones open back up when you get there.
 - **Quest timers and popups.** Timed quests get a countdown, and auto-accept and auto-complete popups show up at the top of the tracker.
 - **Click actions you'd expect.** Click to open the quest log, Shift-click to link, right-click for a menu (focus, untrack, share, copy a Wowhead link, abandon and so on), Shift-right-click to untrack a quest or recipe straight away. Quest item buttons and Find a Group buttons work like they do on the default tracker.

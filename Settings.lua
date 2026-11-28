@@ -90,6 +90,7 @@ local SETTING_EFFECTS = {
     highlightQuestsInArea = function() addon:UpdateQuestAreaWatcher() end,
     autoTrackNearby = function(enabled) addon:SetAutoTrack(enabled) end,
     autoTrackFill = function() addon:RunAutoTrackPass() end,
+    trackCompletedQuests = function(enabled) addon:SetTrackCompleted(enabled) end,
     questAreaHighlightStyle = function() addon:RefreshQuestAreaHighlights(true) end,
 
     debugEnabled = function(enabled)
@@ -670,8 +671,9 @@ local function InitUI()
     s, sy = StartSection(panel, "Quest Tracking", y)
     local autoTrackCheck, autoFillCheck
     sy, autoTrackCheck = CreateCheckbox(s, "Auto-track nearby quests", "autoTrackNearby", "Track the quests whose map pins are in your current zone, and any quest area you're standing in, and untrack them again when you leave. In a dungeon or raid, its quests are tracked too. Quests you tracked yourself are never untracked. Turning this off untracks only the quests it added. Also on the tracker's title bar.", sy)
-    sy, autoFillCheck = CreateCheckbox(s, "Auto fill the quest log", "autoTrackFill", "Also use any tracking slots left over for your closest other quests, so the tracker always shows as many quests as the game allows.", sy)
+    sy, autoFillCheck = CreateCheckbox(s, "Auto fill the quest log", "autoTrackFill", "Also use any tracking slots left over for your closest other quests, so the tracker always shows as many quests as the game allows. With Track completed quests on, completed quests get the slots first and the fill takes what's left.", sy)
     AddDependency(function(db) return db.autoTrackNearby end, autoFillCheck)
+    sy = CreateCheckbox(s, "Track completed quests", "trackCompletedQuests", "Track every quest that's ready to turn in, and untrack it again if it stops being ready. Works with or without auto-track, and comes first: completed quests get the tracking slots before nearby quests and auto fill. Quests you tracked yourself are never untracked. Turning this off untracks only the quests it added. Also on the tracker's title bar.", sy)
     y = y - EndSection(s, sy)
 
     local overview = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")

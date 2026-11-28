@@ -90,11 +90,11 @@ function addon:CreateTrackerHeader(trackerFrame)
     trackerFrame.title:SetText("Tracker Plus")
 
     -- Chrome buttons, right to left from the minimize button: settings (-34),
-    -- lock (-54), auto-minimize (-74), auto-track (-94), Follow the Arrow (-114).
-    -- Follow the Arrow is leftmost, so hiding it leaves no gap.
+    -- lock (-54), auto-minimize (-74), auto-track (-94), track completed quests (-114),
+    -- Follow the Arrow (-134). Follow the Arrow is leftmost, so hiding it leaves no gap.
 
     -- FTA Toggle Button (arrow icon). Gold when enabled, grey when disabled.
-    local ftaBtn = CreateChromeButton(trackerFrame, -114, function()
+    local ftaBtn = CreateChromeButton(trackerFrame, -134, function()
         return addon.db.includeFTAQuests and "Disable Follow the Arrow" or "Enable Follow the Arrow"
     end)
     trackerFrame.ftaToggleBtn = ftaBtn
@@ -114,6 +114,37 @@ function addon:CreateTrackerHeader(trackerFrame)
         addon.db.includeFTAQuests = not addon.db.includeFTAQuests
         ftaBtn.UpdateColor()
         addon:RequestUpdate()
+    end)
+
+    -- Track Completed Quests Toggle Button: the check mark the game's own tracker puts
+    -- next to a finished objective. Full color when on, greyed out when off.
+    local completedBtn = CreateChromeButton(trackerFrame, -114, function()
+        return addon.db.trackCompletedQuests and "Track Completed Quests: On" or "Track Completed Quests: Off",
+            "Tracks every quest that's ready to turn in. With auto-track's auto fill on, completed quests get the tracking slots first and your closest other quests fill the rest. Turning it off untracks only the quests it added."
+    end)
+    trackerFrame.completedBtn = completedBtn
+    local completedTex = completedBtn:CreateTexture(nil, "ARTWORK")
+    completedTex:SetAllPoints()
+    local CHECK_ATLAS = "ui-questtracker-tracker-check"
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(CHECK_ATLAS) then
+        completedTex:SetAtlas(CHECK_ATLAS, false)
+    else
+        completedTex:SetTexture("Interface\\Buttons\\UI-CheckBox-Check") -- clients without the atlas
+    end
+    completedBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    completedBtn.UpdateColor = function()
+        if addon.db.trackCompletedQuests then
+            completedTex:SetDesaturated(false)
+            completedTex:SetVertexColor(1, 1, 1, 1)
+        else
+            completedTex:SetDesaturated(true)
+            completedTex:SetVertexColor(0.5, 0.5, 0.5, 1)
+        end
+    end
+    completedBtn.UpdateColor()
+    completedBtn:SetScript("OnClick", function(self)
+        addon:SetTrackCompleted(not addon.db.trackCompletedQuests)
+        RefreshTooltip(self)
     end)
 
     -- Auto-track Toggle Button (crosshair). Full color when on, greyed out when off.
@@ -210,6 +241,7 @@ function addon:CreateTrackerHeader(trackerFrame)
     -- on top of the gear and swallowing its clicks.
     local chromeLevel = trackerFrame:GetFrameLevel() + 50
     trackerFrame.ftaToggleBtn:SetFrameLevel(chromeLevel)
+    trackerFrame.completedBtn:SetFrameLevel(chromeLevel)
     trackerFrame.autoMinBtn:SetFrameLevel(chromeLevel)
     trackerFrame.autoTrackBtn:SetFrameLevel(chromeLevel)
     trackerFrame.lockBtn:SetFrameLevel(chromeLevel)
@@ -275,6 +307,7 @@ function addon:CreateTrackerHeader(trackerFrame)
             trackerFrame.lockBtn:Hide()
             trackerFrame.autoMinBtn:Hide()
             trackerFrame.autoTrackBtn:Hide()
+            trackerFrame.completedBtn:Hide()
             trackerFrame.ftaToggleBtn:Hide()
             trackerFrame.title:Hide()
             trackerFrame.headerBg:Hide()
@@ -321,6 +354,7 @@ function addon:CreateTrackerHeader(trackerFrame)
             trackerFrame.lockBtn:Show()
             trackerFrame.autoMinBtn:Show()
             trackerFrame.autoTrackBtn:Show()
+            trackerFrame.completedBtn:Show()
             -- Stays hidden when FollowTheArrow isn't loaded.
             addon:UpdateFTAToggleVisibility()
             trackerFrame.title:Show()
@@ -341,8 +375,9 @@ function addon:CreateTrackerHeader(trackerFrame)
             if self.worldQuestFrame:GetNumChildren() > 0 then self.worldQuestFrame:Show() end
 
             -- Always right-aligned, in the same chrome row as the settings, lock,
-            -- auto-minimize and Follow the Arrow buttons (anchored RIGHT at -34, -54, -74
-            -- and -94). Not db.headerIconPosition: that places the expand/collapse icons
+            -- auto-minimize, auto-track, track completed quests and Follow the Arrow
+            -- buttons (anchored RIGHT at -34 to -134, 20 apart). Not
+            -- db.headerIconPosition: that places the expand/collapse icons
             -- on headers inside the list, not the tracker window's own chrome.
             trackerFrame.minMaxBtn:ClearAllPoints()
             trackerFrame.minMaxBtn:SetPoint("RIGHT", trackerFrame.headerBg, "RIGHT", -5, 0)
