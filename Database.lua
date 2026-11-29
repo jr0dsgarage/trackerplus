@@ -127,6 +127,11 @@ local DEFAULTS = {
     autoTrackNearby = false, -- Track quests in the current zone / quest areas we stand in (Data/AutoTrackQuests.lua)
     autoTrackFill = false,   -- ...and fill the remaining watch slots with the closest other quests
     trackCompletedQuests = false, -- Track every quest ready to turn in, ahead of auto-track's (also Data/AutoTrackQuests.lua)
+    -- While trackCompletedQuests is on, those quests are listed in a Ready to Turn In section
+    -- (UI/TrackerUtils.lua), and only there unless the player tracks them, or auto-track
+    -- is on and they're in the player's zone or nearby:
+    groupCompletedQuests = true, -- ...under zone headers, like Quests; off lists them flat in sort order
+    completedQuestsBelowQuests = false, -- ...just below Quests instead of above it
 
     -- Spoken integration (only offered while Spoken Quests is loaded; see UI/SpokenPlayButton.lua)
     spokenPlayButton = true,             -- Play button on quest rows that a voice pack reads

@@ -18,8 +18,9 @@ local TICK_SECONDS = 0.5
 
 local IsInsideQuestBlob = C_Minimap and C_Minimap.IsInsideQuestBlob
 
--- Fills `out` with the set of zone names whose headers should stay open.
-function addon:GetAutoExpandZones(questItems, out)
+-- Fills `out` with the set of zone header names for where the player is. Also used to
+-- tell which completed quests stay in Quests (UI/TrackerUtils.lua).
+function addon:GetPlayerZoneNames(out)
     wipe(out)
 
     local realZone = GetRealZoneText()
@@ -31,6 +32,13 @@ function addon:GetAutoExpandZones(questItems, out)
         local info = mapID and C_Map.GetMapInfo(mapID)
         if info and info.name and info.name ~= "" then out[info.name] = true end
     end
+
+    return out
+end
+
+-- Fills `out` with the set of zone names whose headers should stay open.
+function addon:GetAutoExpandZones(questItems, out)
+    self:GetPlayerZoneNames(out)
 
     if IsInsideQuestBlob then
         for _, item in ipairs(questItems) do

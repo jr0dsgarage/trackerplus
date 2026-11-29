@@ -58,6 +58,9 @@ local SETTING_EFFECTS = {
     rowBackgroundEnabled = Repaint,
     rowBackgroundStyle = Repaint,
     rowBackgroundAlpha = Repaint,
+    -- Grouping happens at paint time (OrganizeTrackables), so a repaint is enough.
+    groupCompletedQuests = Repaint,
+    completedQuestsBelowQuests = Repaint,
     spokenPlayButton = Repaint,
     spokenPlayButtonPosition = Repaint,
     spokenPlayButtonActiveQuest = Repaint,
@@ -148,6 +151,12 @@ local function RefreshDependencies()
             SetWidgetEnabled(widget, enabled)
         end
     end
+end
+
+-- For settings changed outside the panel (the title bar's toggle buttons), so the
+-- controls that depend on them grey out or come back while the panel is open.
+function addon:RefreshSettingDependencies()
+    RefreshDependencies()
 end
 
 -- Saves a setting and applies whatever it needs refreshed.
@@ -534,6 +543,21 @@ local function EndColumnRow(left, leftInnerY, right, rightInnerY)
     return consumed
 end
 
+-- Width of each of the two columns inside a full-width section.
+local SECTION_COLUMN_WIDTH = 290
+-- How far a setting that depends on the one above it is indented.
+local NEST_INDENT = 20
+
+-- A frame to place controls in, `x` px in from `parent`'s left edge and `width` wide:
+-- a column inside a section, or an indented group inside a column. Its top is the
+-- parent's top, so controls take the same y offsets they would in the parent.
+local function CreateSectionColumn(parent, x, width)
+    local column = CreateFrame("Frame", nil, parent)
+    column:SetPoint("TOPLEFT", parent, "TOPLEFT", x, 0)
+    column:SetSize(width, 1)
+    return column
+end
+
 -- Settings widgets the addon can change while the panel is open.
 local function UpdateSlider(dbKey)
     local slider = sliders[dbKey]
@@ -668,14 +692,6 @@ local function InitUI()
         y = y - EndSection(s, sy)
     end
 
-    s, sy = StartSection(panel, "Quest Tracking", y)
-    local autoTrackCheck, autoFillCheck
-    sy, autoTrackCheck = CreateCheckbox(s, "Auto-track nearby quests", "autoTrackNearby", "Track the quests whose map pins are in your current zone, and any quest area you're standing in, and untrack them again when you leave. In a dungeon or raid, its quests are tracked too. Quests you tracked yourself are never untracked. Turning this off untracks only the quests it added. Also on the tracker's title bar.", sy)
-    sy, autoFillCheck = CreateCheckbox(s, "Auto fill the quest log", "autoTrackFill", "Also use any tracking slots left over for your closest other quests, so the tracker always shows as many quests as the game allows. With Track completed quests on, completed quests get the slots first and the fill takes what's left.", sy)
-    AddDependency(function(db) return db.autoTrackNearby end, autoFillCheck)
-    sy = CreateCheckbox(s, "Track completed quests", "trackCompletedQuests", "Track every quest that's ready to turn in, and untrack it again if it stops being ready. Works with or without auto-track, and comes first: completed quests get the tracking slots before nearby quests and auto fill. Quests you tracked yourself are never untracked. Turning this off untracks only the quests it added. Also on the tracker's title bar.", sy)
-    y = y - EndSection(s, sy)
-
     local overview = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     overview:SetPoint("TOPLEFT", panel, "TOPLEFT", 18, y)
     overview:SetPoint("RIGHT", panel, "RIGHT", -24, 0)
@@ -692,29 +708,45 @@ local function InitUI()
     ---------------------------------------------------------------------------
     -- Tracking Panel
     ---------------------------------------------------------------------------
-    local tracking = CreateSettingsPage("Tracking", "Tracking Panel", "What the tracker shows and how quests are colored and sorted.")
+    local tracking = CreateSettingsPage("Tracking", "Tracking Panel", "What the tracker shows, which quests it tracks for you, and how quests are colored and sorted.")
     y = -5
 
-    left, leftY = StartSection(tracking, "Quest Display", y)
-    leftY = CreateCheckbox(left, "Show Quest Level", "showQuestLevel", "Show each quest's level before its name, e.g. [28+] for a group quest.", leftY)
-    leftY = CreateCheckbox(left, "Show Party Members on Quest", "showPartyMembersOnQuest", "Add (+N) after a quest's name for how many party members are also on it. Hover the quest to see who, colored by class.", leftY)
-    leftY = CreateCheckbox(left, "Color by Difficulty", "colorQuestsByDifficulty", "Color quest names by how hard each quest is for you, matching the default quest log (grey, green, yellow, orange, red). Turn off to use the flat Quest Text color from Appearance instead.", leftY)
-    leftY = CreateDropdown(left, "Sort Order", "sortMethod", {
+    -- Checkboxes in the left column, dropdowns in the right. A setting that only applies
+    -- while the one above it is on is indented under it, and greyed out while it's off.
+    s, sy = StartSection(tracking, "Quest Display", y)
+    local displayLeft = CreateSectionColumn(s, 0, SECTION_COLUMN_WIDTH)
+    local displayRight = CreateSectionColumn(s, SECTION_COLUMN_WIDTH + 5, SECTION_COLUMN_WIDTH)
+    leftY = CreateCheckbox(displayLeft, "Show Quest Level", "showQuestLevel", "Show each quest's level before its name, e.g. [28+] for a group quest.", sy)
+    leftY = CreateCheckbox(displayLeft, "Show Party Members on Quest", "showPartyMembersOnQuest", "Add (+N) after a quest's name for how many party members are also on it. Hover the quest to see who, colored by class.", leftY)
+    leftY = CreateCheckbox(displayLeft, "Color by Difficulty", "colorQuestsByDifficulty", "Color quest names by how hard each quest is for you, matching the default quest log (grey, green, yellow, orange, red). Turn off to use the flat Quest Text color from Appearance instead.", leftY)
+
+    leftY = CreateSubheader(displayLeft, "Auto-tracking", leftY)
+    leftY = CreateCheckbox(displayLeft, "Auto-track nearby quests", "autoTrackNearby", "Track the quests whose map pins are in your current zone, and any quest area you're standing in, and untrack them again when you leave. In a dungeon or raid, its quests are tracked too. Quests you tracked yourself are never untracked. Turning this off untracks only the quests it added. Also on the tracker's title bar.", leftY)
+    local autoTrackNested = CreateSectionColumn(displayLeft, NEST_INDENT, SECTION_COLUMN_WIDTH - NEST_INDENT)
+    local autoFillCheck
+    leftY, autoFillCheck = CreateCheckbox(autoTrackNested, "Auto fill the quest log", "autoTrackFill", "Also use any tracking slots left over for your closest other quests, so the tracker always shows as many quests as the game allows. With Track completed quests on, completed quests get the slots first and the fill takes what's left.", leftY)
+    AddDependency(function(db) return db.autoTrackNearby end, autoFillCheck)
+
+    leftY = CreateSubheader(displayLeft, "Completed Quests", leftY)
+    leftY = CreateCheckbox(displayLeft, "Track completed quests", "trackCompletedQuests", "Track every quest that's ready to turn in, and untrack it again if it stops being ready. Works with or without auto-track, and comes first: completed quests get the tracking slots before nearby quests and auto fill. Quests you tracked yourself are never untracked. Turning this off untracks only the quests it added. While it's on, completed quests are listed in a Ready to Turn In section. Ones you tracked yourself stay in Quests too, and with auto-track on, so do ones in your zone or nearby; ones tracked only by this or by auto fill are listed only there. Also on the tracker's title bar.", leftY)
+    local completedNested = CreateSectionColumn(displayLeft, NEST_INDENT, SECTION_COLUMN_WIDTH - NEST_INDENT)
+    local groupCompletedCheck, completedBelowCheck
+    leftY, groupCompletedCheck = CreateCheckbox(completedNested, "Group Completed Quests", "groupCompletedQuests", "Group the quests in Ready to Turn In under zone headers, as in Quests. Turn off to list them straight under the Ready to Turn In header, in your Sort Order.", leftY)
+    leftY, completedBelowCheck = CreateCheckbox(completedNested, "Place the Ready to Turn In quests Below Quest List", "completedQuestsBelowQuests", "Put the Ready to Turn In section just below Quests instead of just above it.", leftY)
+    AddDependency(function(db) return db.trackCompletedQuests end, groupCompletedCheck, completedBelowCheck)
+
+    local rightY = CreateDropdown(displayRight, "Sort Order", "sortMethod", {
         {text = "Difficulty (Easiest First)", value = "difficulty_asc"},
         {text = "Difficulty (Hardest First)", value = "difficulty_desc"},
         {text = "Proximity", value = "proximity"},
         {text = "Alphabetical", value = "alphabetical"}
-    }, "Order entries within each zone. Difficulty compares each quest's level to yours: Easiest First puts trivial quests at the top, Hardest First puts them at the bottom. Proximity puts the closest objective first. Alphabetical sorts by name.", leftY)
-    y = y - EndSection(left, leftY)
+    }, "Order entries within each zone. Difficulty compares each quest's level to yours: Easiest First puts trivial quests at the top, Hardest First puts them at the bottom. Proximity puts the closest objective first. Alphabetical sorts by name.", sy)
+    y = y - EndSection(s, math.min(leftY, rightY))
 
     -- Two columns of checkboxes inside one full-width section.
     s, sy = StartSection(tracking, "Trackable Types", y)
-    local typesLeft = CreateFrame("Frame", nil, s)
-    typesLeft:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
-    typesLeft:SetSize(290, 1)
-    local typesRight = CreateFrame("Frame", nil, s)
-    typesRight:SetPoint("TOPLEFT", s, "TOPLEFT", 295, 0)
-    typesRight:SetSize(290, 1)
+    local typesLeft = CreateSectionColumn(s, 0, SECTION_COLUMN_WIDTH)
+    local typesRight = CreateSectionColumn(s, SECTION_COLUMN_WIDTH + 5, SECTION_COLUMN_WIDTH)
     local TRACKABLE_TYPES = {}
     for _, entry in ipairs({
         { "Quests", "showQuests", "Track regular quests." },
@@ -742,16 +774,19 @@ local function InitUI()
 
     -- Only while Spoken Quests is loaded: without it there is nothing to play.
     if addon:IsSpokenAvailable() then
+        -- Checkboxes left, the dropdown right, as in Quest Display.
         local spokenPosition
         s, sy = StartSection(tracking, "Spoken", y)
-        sy = CreateCheckbox(s, "Play Button on Quests", "spokenPlayButton", "Add Spoken's Play button to quest rows. Click it to hear the quest read aloud; click again to stop. Only shown on quests a Spoken voice pack has a voice for.", sy)
-        sy, spokenPosition = CreateDropdown(s, "Play Button Position", "spokenPlayButtonPosition", {
+        local spokenLeft = CreateSectionColumn(s, 0, SECTION_COLUMN_WIDTH)
+        local spokenRight = CreateSectionColumn(s, SECTION_COLUMN_WIDTH + 5, SECTION_COLUMN_WIDTH)
+        leftY = CreateCheckbox(spokenLeft, "Play Button on Quests", "spokenPlayButton", "Add Spoken's Play button to quest rows. Click it to hear the quest read aloud; click again to stop. Only shown on quests a Spoken voice pack has a voice for.", sy)
+        leftY = CreateCheckbox(spokenLeft, "Show on Active Quest", "spokenPlayButtonActiveQuest", "Add a Play button beside the Active Quest section's title, for the quest shown there. Works separately from Play Button on Quests.", leftY)
+        rightY, spokenPosition = CreateDropdown(spokenRight, "Play Button Position", "spokenPlayButtonPosition", {
             {text = "Left (below the map pin)", value = "left"},
             {text = "Right (end of the title line)", value = "right"},
         }, "Left puts the Play button under the quest's map pin button. Right puts it at the right edge of the quest's title line, next to any quest item button.", sy)
         AddDependency(function(db) return db.spokenPlayButton end, spokenPosition)
-        sy = CreateCheckbox(s, "Show on Active Quest", "spokenPlayButtonActiveQuest", "Add a Play button beside the Active Quest section's title, for the quest shown there. Works separately from Play Button on Quests.", sy)
-        y = y - EndSection(s, sy)
+        y = y - EndSection(s, math.min(leftY, rightY))
     end
 
     tracking:SetHeight(math.abs(y) + 20)

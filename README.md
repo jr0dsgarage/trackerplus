@@ -17,6 +17,7 @@ Works on Retail and on WoW Forever. Features that Forever doesn't have (campaign
   - [Zone headers and auto-minimize](#zone-headers-and-auto-minimize)
   - [Auto-track nearby quests](#auto-track-nearby-quests)
   - [Track completed quests](#track-completed-quests)
+  - [Ready to Turn In](#ready-to-turn-in)
   - [Clicking](#clicking)
   - [Title bar](#title-bar)
   - [Position and size](#position-and-size)
@@ -48,6 +49,7 @@ Each kind of content gets its own section, top to bottom. The sections above the
 | **Campaign** | Retail | Campaign quests. |
 | **Quest popups** | Retail | Auto-accept and auto-complete quest popups. Click one to accept or turn in. |
 | **Quest Timers** | Retail, Forever | Countdowns for timed quests, just above the quest list. Click one to make it your Active quest. |
+| **Ready to Turn In** | Retail, Forever | Tracked quests that are ready to turn in, above Quests or below it (see [Ready to Turn In](#ready-to-turn-in)). |
 | **Quests** | Retail, Forever | All other tracked quests, grouped under zone headers. |
 | **Achievements** | Retail | Tracked achievements and their criteria. |
 | **Professions** | Retail, Forever | Tracked recipes and their reagents. |
@@ -113,13 +115,13 @@ While you're inside the shaded area the map draws for a quest, that quest's row 
 
 Quests are grouped under zone headers, and every section has its own header. Click a header to collapse or expand it. Shift-click a section header to collapse or expand all of its zone groups at once.
 
-**Auto-minimize** (the **A** button on the title bar) keeps only your current zone, and any zone whose quest area you're standing in, expanded. Everything else collapses, and opens again when you get there. Collapsing or expanding a zone header yourself turns auto-minimize off.
+**Auto-minimize** (the **A** button on the title bar) keeps only your current zone, and any zone whose quest area you're standing in, expanded. Everything else collapses, and opens again when you get there. Collapsing or expanding a zone header yourself turns auto-minimize off. Auto-minimize only applies to the Quests section; it leaves [Ready to Turn In](#ready-to-turn-in) alone.
 
 The expand/collapse icon's style and side, and the header background, are set under **Settings → Appearance → Header Styling**.
 
 ### Auto-track nearby quests
 
-**Auto-track** (the **crosshair** button on the title bar, or **Settings → TrackerPlus → Quest Tracking**) tracks the quests around you. It picks quests whose shaded map area you're standing in first, then quests whose map pin is in your current zone, and untracks them again when you leave. The pin is on a quest's objectives, or on the NPC you hand it in to once it's ready, so a quest from another zone that you turn in here is picked up too. Which zone a quest is listed under in the quest log doesn't matter, except in a dungeon or raid: there it tracks every quest listed under that dungeon or raid in your quest log, since most have no map to place quests on.
+**Auto-track** (the **crosshair** button on the title bar, or **Settings → Tracking Panel → Quest Display → Auto-tracking**) tracks the quests around you. It picks quests whose shaded map area you're standing in first, then quests whose map pin is in your current zone, and untracks them again when you leave. The pin is on a quest's objectives, or on the NPC you hand it in to once it's ready, so a quest from another zone that you turn in here is picked up too. Which zone a quest is listed under in the quest log doesn't matter, except in a dungeon or raid: there it tracks every quest listed under that dungeon or raid in your quest log, since most have no map to place quests on.
 
 Turn on **Auto fill the quest log** as well to use whatever tracking slots are left over for your closest other quests, so the tracker always holds as many quests as the game allows (25). With [Track completed quests](#track-completed-quests) on, completed quests get the slots first and auto fill takes what's left.
 
@@ -133,13 +135,28 @@ Turn on **Auto fill the quest log** as well to use whatever tracking slots are l
 
 ### Track completed quests
 
-**Track completed quests** (the **check mark** button on the title bar, or **Settings → TrackerPlus → Quest Tracking**) tracks every quest that's ready to turn in, so you can see everything you have to hand in. It works on its own or together with auto-track.
+**Track completed quests** (the **check mark** button on the title bar, or **Settings → Tracking Panel → Quest Display → Completed Quests**) tracks every quest that's ready to turn in, and lists them in a [Ready to Turn In](#ready-to-turn-in) section, so you can see everything you have to hand in. It works on its own or together with auto-track.
 
 - Completed quests come first. When the game's 25 tracking slots run short, completed quests get them first, then auto-track's nearby quests, then auto fill's closest other quests.
 - A quest it tracked is untracked again if it stops being ready to turn in, for example when you sell or destroy a quest item.
 - If you untrack a completed quest, it's left alone until you change zone. Turn the button off and on again to bring every completed quest back straight away.
 - Quests you track yourself are never untracked by it. With auto-track off, it leaves every other tracked quest alone.
 - Turning it off untracks only the quests it added. With auto-track on, auto-track keeps any of them it would track anyway.
+
+### Ready to Turn In
+
+While [track completed quests](#track-completed-quests) is on, every tracked quest that's ready to turn in is listed in a **Ready to Turn In** section above Quests, so that section shows everything you can hand in. Turn track completed quests off and the section goes away.
+
+- A completed quest you tracked yourself stays in Quests as well.
+- With auto-track on, so does a completed quest under your current zone's header (wherever you hand it in), or one auto-track counts as nearby (you're in its quest area, or you hand it in in this zone).
+- Any other completed quest, tracked only by track completed quests or by auto-track's auto fill, is listed only in Ready to Turn In. With auto-track on, locking a quest's padlock makes it yours, so it's listed in Quests too.
+
+Two settings just under **Track completed quests** change the section. They're greyed out while it's off:
+
+- **Group Completed Quests** (on by default) groups them under zone headers, as in Quests. Turn it off to list them straight under the Ready to Turn In header, in your sort order.
+- **Place the Ready to Turn In quests Below Quest List** (off by default) puts the section just below Quests instead of above it.
+- Its zone headers collapse separately from the ones in Quests, and auto-minimize leaves them alone.
+- A failed quest isn't listed there. On Retail, completed campaign quests are only in the Campaign section.
 
 ### Clicking
 
@@ -228,8 +245,8 @@ Type `/tp`, click the gear on the title bar, or open **Game Menu → Options →
 
 | Page | What's on it |
 | --- | --- |
-| **TrackerPlus** | Turn the tracker on or off, lock it, show tooltips; hide it in instances, in combat or when empty; auto-track nearby quests and auto fill; track completed quests; Campaign in Active Quest and Follow the Arrow; reset all settings. |
-| **Tracking Panel** | Show quest level, show party members on quest, color by difficulty, sort order, which content types to show, and (with Spoken loaded) the Play buttons. Sort order can be by difficulty (easiest or hardest first), by proximity, or alphabetical. |
+| **TrackerPlus** | Turn the tracker on or off, lock it, show tooltips; hide it in instances, in combat or when empty; Campaign in Active Quest and Follow the Arrow; reset all settings. |
+| **Tracking Panel** | Show quest level, show party members on quest, color by difficulty, sort order; auto-track nearby quests and auto fill; track completed quests, and whether their Ready to Turn In section is grouped by zone and goes above or below Quests; which content types to show, and (with Spoken loaded) the Play buttons. Sort order can be by difficulty (easiest or hardest first), by proximity, or alphabetical. |
 | **Nameplates** | Everything under [Nameplate highlights](#nameplate-highlights). |
 | **Appearance** | Match Game Tracker, anchor, width, height and scale; background and border textures and colors, and a textured background's opacity; header icon and background; row background; quest area marker; progress bar border and texture; fonts and sizes for headers, quest names and objectives; colors for text and each content type. |
 | **Layout** | Indents and spacing. |

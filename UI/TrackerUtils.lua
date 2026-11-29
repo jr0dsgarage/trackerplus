@@ -92,7 +92,13 @@ end
 -- Major header order and titles of the scrolling list. Everything else (scenarios,
 -- the Active Quest, campaign, bonus and world quests, quest popups) has its own pinned
 -- section, so its type has no bucket here.
+--
+-- "complete" is not an item type: while Track completed quests is on, quests that are
+-- ready to turn in are listed in it (see IsReadyToTurnIn), and in Quests too only if
+-- the player tracks them, or auto-track is on and they're nearby or in the player's zone.
+local READY_TO_TURN_IN = { type = "complete", title = "Ready to Turn In" }
 local ORGANIZE_ORDER = {
+    READY_TO_TURN_IN,
     { type = "quest", title = "Quests" },
     { type = "achievement", title = "Achievements" },
     { type = "profession", title = "Professions" },
@@ -100,17 +106,38 @@ local ORGANIZE_ORDER = {
     { type = "endeavor", title = "Endeavors" },
 }
 
+-- The same order with Ready to Turn In just below Quests instead of above it (Place the
+-- Ready to Turn In quests Below Quest List).
+local ORGANIZE_ORDER_COMPLETE_BELOW = {}
+for _, entry in ipairs(ORGANIZE_ORDER) do
+    if entry ~= READY_TO_TURN_IN then
+        ORGANIZE_ORDER_COMPLETE_BELOW[#ORGANIZE_ORDER_COMPLETE_BELOW + 1] = entry
+        if entry.type == "quest" then
+            ORGANIZE_ORDER_COMPLETE_BELOW[#ORGANIZE_ORDER_COMPLETE_BELOW + 1] = READY_TO_TURN_IN
+        end
+    end
+end
+
 -- Reused across passes. Buckets are keyed by item type; types not listed in
 -- ORGANIZE_ORDER have no bucket and are skipped.
 local organized = {}
 local zones, sortedZones, zoneTables = {}, {}, {}
 local autoKeepZones = {}
+local playerZoneNames = {}
 local organizeBuckets = {}
 for _, entry in ipairs(ORGANIZE_ORDER) do
     organizeBuckets[entry.type] = {}
 end
 -- AutoMinimizeHeaders.lua scans the Quests bucket between renders.
 addon._organizeBuckets = organizeBuckets
+
+-- Whether a quest is also listed under Ready to Turn In (while Track completed quests
+-- is on; see OrganizeTrackables). "Ready" is the same test track completed quests
+-- uses (Data/AutoTrackQuests.lua): complete and not failed. Regular quests only;
+-- campaign quests have their own pinned section.
+local function IsReadyToTurnIn(item)
+    return item.type == "quest" and item.isComplete and not item.isFailed
+end
 
 -- Organize trackables into Major/Minor hierarchy
 function addon:OrganizeTrackables(trackables)
@@ -124,14 +151,33 @@ function addon:OrganizeTrackables(trackables)
     for _, bucket in pairs(organizeBuckets) do
         wipe(bucket)
     end
+    -- Trackables arrive sorted (SortTrackables), and each bucket keeps that order.
+    --
+    -- While Track completed quests is on, every quest ready to turn in is listed under
+    -- Ready to Turn In. One the player tracks is in Quests too, and with auto-track on,
+    -- so is one that's nearby or under the player's zone header; one only auto fill or
+    -- Track completed quests tracks isn't (see IsCompletedQuestListedInQuests in
+    -- Data/AutoTrackQuests.lua). Listing the same item twice is safe because rows keep
+    -- nothing per quest, and RenderNormalTrackables sets the header titles a row reads
+    -- just before drawing it.
+    local showReadyToTurnIn = db.trackCompletedQuests
+    local ListedInQuests = self.IsCompletedQuestListedInQuests
+    local playerZones = showReadyToTurnIn and self:GetPlayerZoneNames(playerZoneNames)
+    local completeBucket = organizeBuckets.complete
     for _, item in ipairs(trackables) do
+        local ready = showReadyToTurnIn and IsReadyToTurnIn(item)
+        if ready then
+            completeBucket[#completeBucket + 1] = item
+        end
         local bucket = organizeBuckets[item.type]
-        if bucket then
+        if bucket and (not ready or not ListedInQuests
+            or ListedInQuests(self, item.id, playerZones[item.zone] == true)) then
             bucket[#bucket + 1] = item
         end
     end
 
-    for _, entry in ipairs(ORGANIZE_ORDER) do
+    local order = db.completedQuestsBelowQuests and ORGANIZE_ORDER_COMPLETE_BELOW or ORGANIZE_ORDER
+    for _, entry in ipairs(order) do
         local bucketType = entry.type
         local items = organizeBuckets[bucketType]
         if #items > 0 then
@@ -149,7 +195,13 @@ function addon:OrganizeTrackables(trackables)
                 collapsed = majorCollapsed
             }
 
-            if not majorCollapsed then
+            if not majorCollapsed and bucketType == "complete" and not db.groupCompletedQuests then
+                -- Group Completed Quests off: the completed quests straight under
+                -- Ready to Turn In, in sort order across every zone.
+                for _, item in ipairs(items) do
+                    organized[#organized + 1] = item
+                end
+            elseif not majorCollapsed then
                 -- Group by Minor (Zone or Category)
                 wipe(zones)
                 for _, item in ipairs(items) do
@@ -173,6 +225,8 @@ function addon:OrganizeTrackables(trackables)
 
                 -- Auto-minimize (header "A"): only the current zone and zones whose
                 -- quest area we're standing in stay open. See AutoMinimizeHeaders.lua.
+                -- Quests only: it leaves Ready to Turn In's zones alone, so that section
+                -- keeps showing everything there is to hand in.
                 local autoKeep
                 if bucketType == "quest" and db.autoMinimizeHeaders then
                     autoKeep = self:GetAutoExpandZones(items, autoKeepZones)

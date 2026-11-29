@@ -120,7 +120,7 @@ function addon:CreateTrackerHeader(trackerFrame)
     -- next to a finished objective. Full color when on, greyed out when off.
     local completedBtn = CreateChromeButton(trackerFrame, -114, function()
         return addon.db.trackCompletedQuests and "Track Completed Quests: On" or "Track Completed Quests: Off",
-            "Tracks every quest that's ready to turn in. With auto-track's auto fill on, completed quests get the tracking slots first and your closest other quests fill the rest. Turning it off untracks only the quests it added."
+            "Tracks every quest that's ready to turn in, and lists them under Ready to Turn In. Ones you tracked yourself stay in Quests too, and with auto-track on, so do ones in your zone or nearby; ones tracked only by this or by auto fill are listed only there. With auto-track's auto fill on, completed quests get the tracking slots first and your closest other quests fill the rest. Turning it off untracks only the quests it added."
     end)
     trackerFrame.completedBtn = completedBtn
     local completedTex = completedBtn:CreateTexture(nil, "ARTWORK")

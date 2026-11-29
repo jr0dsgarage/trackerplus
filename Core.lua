@@ -189,7 +189,7 @@ function addon:Initialize()
     -- Collapse quest zone headers we are not in (header "A" toggle)
     self:UpdateAutoMinimizeWatcher()
 
-    -- Track nearby quests (header toggle / Settings > Quest Tracking)
+    -- Track nearby quests (header toggle / Settings > Tracking Panel > Quest Display)
     self:UpdateAutoTrackWatcher()
 
     -- Initial update
