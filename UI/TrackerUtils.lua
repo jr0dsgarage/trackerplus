@@ -139,6 +139,14 @@ local function IsReadyToTurnIn(item)
     return item.type == "quest" and item.isComplete and not item.isFailed
 end
 
+-- The zone header a quest goes under in Ready to Turn In: where it's handed in, from
+-- its map pin (a Moonglade quest turned in at Silithus goes under Silithus), or its
+-- quest log zone when it has no pin. Quests keeps the quest log zone.
+local function GetTurnInZone(self, item)
+    local GetPinZoneName = self.GetQuestPinZoneName
+    return (GetPinZoneName and item.id and GetPinZoneName(self, item.id)) or item.zone
+end
+
 -- Organize trackables into Major/Minor hierarchy
 function addon:OrganizeTrackables(trackables)
     local db = self.db
@@ -205,7 +213,13 @@ function addon:OrganizeTrackables(trackables)
                 -- Group by Minor (Zone or Category)
                 wipe(zones)
                 for _, item in ipairs(items) do
-                    local zone = item.zone or "General"
+                    local zone
+                    if bucketType == "complete" then
+                        zone = GetTurnInZone(self, item)
+                    else
+                        zone = item.zone
+                    end
+                    zone = zone or "General"
                     local zoneItems = zones[zone]
                     if not zoneItems then
                         zoneItems = zoneTables[zone]

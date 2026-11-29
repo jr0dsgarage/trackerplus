@@ -148,12 +148,12 @@ Turn on **Auto fill the quest log** as well to use whatever tracking slots are l
 While [track completed quests](#track-completed-quests) is on, every tracked quest that's ready to turn in is listed in a **Ready to Turn In** section above Quests, so that section shows everything you can hand in. Turn track completed quests off and the section goes away.
 
 - A completed quest you tracked yourself stays in Quests as well.
-- With auto-track on, so does a completed quest under your current zone's header (wherever you hand it in), or one auto-track counts as nearby (you're in its quest area, or you hand it in in this zone).
+- With auto-track on, so does a completed quest that's filed under your current zone in the quest log (wherever you hand it in), or one auto-track counts as nearby (you're in its quest area, or you hand it in in this zone).
 - Any other completed quest, tracked only by track completed quests or by auto-track's auto fill, is listed only in Ready to Turn In. With auto-track on, locking a quest's padlock makes it yours, so it's listed in Quests too.
 
 Two settings just under **Track completed quests** change the section. They're greyed out while it's off:
 
-- **Group Completed Quests** (on by default) groups them under zone headers, as in Quests. Turn it off to list them straight under the Ready to Turn In header, in your sort order.
+- **Group Completed Quests** (on by default) groups them under the zone where you turn each one in, taken from its map pin: a quest from Moonglade that you hand in at Silithus is under Silithus. A quest with no map pin goes under its quest log zone, as in Quests. Turn it off to list them straight under the Ready to Turn In header, in your sort order.
 - **Place the Ready to Turn In quests Below Quest List** (off by default) puts the section just below Quests instead of above it.
 - Its zone headers collapse separately from the ones in Quests, and auto-minimize leaves them alone.
 - A failed quest isn't listed there. On Retail, completed campaign quests are only in the Campaign section.

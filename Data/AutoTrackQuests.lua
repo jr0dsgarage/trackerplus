@@ -131,6 +131,19 @@ local function GetQuestZoneMapID(questID)
     return GetZoneMapID(mapID)
 end
 
+-- The name of the zone a quest's map pin is in (see GetQuestZoneMapID): for a quest
+-- ready to turn in, where it's handed in. nil if it has no pin, or the pin is only
+-- placed on a continent or world map. Ready to Turn In groups its quests by this
+-- (UI/TrackerUtils.lua).
+function addon:GetQuestPinZoneName(questID)
+    local zoneID = GetQuestZoneMapID(questID)
+    local info = zoneID and C_Map.GetMapInfo(zoneID)
+    if not info or not info.mapType or info.mapType < ZONE_MAP_TYPE then return nil end
+    local name = info.name
+    if name and name ~= "" then return name end
+    return nil
+end
+
 -- Quests the player untracked: questID -> true until ranked, then "near" (tier 1 or 2)
 -- or "far" as it was at the time. Auto-track leaves them alone (one of its own stays on
 -- the ledger meanwhile) and lets a "near" one go once it no longer is.
