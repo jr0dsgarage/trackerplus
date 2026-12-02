@@ -204,6 +204,8 @@ function addon:RefreshQuestTimers()
     -- is a no-op unless a row was added or removed.
     self:UpdateLayoutAnchors()
     self:UpdateContentWidth()
+    -- A row added or removed changes how tall Auto Fit Tracker Height makes the tracker.
+    self:UpdateAutoFitHeight()
 end
 
 function addon:InitQuestTimerSection()

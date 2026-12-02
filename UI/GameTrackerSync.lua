@@ -110,6 +110,10 @@ function addon:SyncWithBlizzardTracker()
     trackerFrame:ClearAllPoints()
     trackerFrame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", geo.left / dstScale, geo.top / dstScale)
 
+    -- With Auto Fit Tracker Height on, the game's tracker sets the Max Height, and the
+    -- tracker shrinks from that box toward its Anchor point (by default, up to its top).
+    self:UpdateAutoFitHeight()
+
     self:LogAt("info", "Matched game tracker (%s): %dx%d", tostring(geo.source), db.frameWidth, db.frameHeight)
 
     -- Size changed, so section anchors need recomputing on the next paint.

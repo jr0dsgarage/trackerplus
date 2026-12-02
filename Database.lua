@@ -62,6 +62,9 @@ local DEFAULTS = {
     -- size (including changes made in the game's Edit Mode). Automatically cleared
     -- the first time the player drags or resizes the tracker themselves.
     matchBlizzardTracker = true,
+    -- While true, the tracker is only as tall as what it shows, and frameHeight is the
+    -- most it grows to (labelled Max Height in Settings). See UI/TrackerFrame.lua.
+    autoFitHeight = false,
 
     -- Appearance
     backgroundColor = {r = 0, g = 0, b = 0, a = 0.7},

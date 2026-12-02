@@ -169,8 +169,12 @@ end
 
 -- Lights up `control`'s row while hovered and shows `title` and the wrapped `body`,
 -- like a row of the game's Settings list. `top` is a label above the control, if any.
+-- Returns the options table, which W.AttachHover reads each time the tooltip opens, so
+-- changing its title or body later changes the tooltip.
 local function AttachTooltip(control, title, body, top)
-    W.AttachHover(control, { title = title, body = body, top = top })
+    local hover = { title = title, body = body, top = top }
+    W.AttachHover(control, hover)
+    return hover
 end
 
 -------------------------------------------------------------------------------
@@ -221,7 +225,7 @@ local function CreateSlider(parent, text, dbKey, minVal, maxVal, step, tooltip, 
     slider:SetPoint("TOPLEFT", 16, yOffset - 18)
     slider.tpKind = "slider"
     sliders[dbKey] = slider
-    AttachTooltip(slider, text, tooltip)
+    slider.tpHover = AttachTooltip(slider, text, tooltip)
 
     return yOffset - 50, slider -- Sliders need more vertical space
 end
@@ -566,6 +570,29 @@ local function UpdateSlider(dbKey)
     end
 end
 
+-- The Height slider is the tracker's height, or with Auto Fit Tracker Height on, the
+-- most it grows to. Returns its label and tooltip for whichever applies.
+local function GetHeightSliderText()
+    if addon.db.autoFitHeight then
+        return "Max Height", "The tallest the tracker gets. Auto Fit Tracker Height sizes it to what it's showing, up to this; past it, the list scrolls. Set by the game's tracker while Match Game Tracker is on."
+    end
+    return "Height", "Height of the tracker frame. Set by the game's tracker while Match Game Tracker is on."
+end
+
+local function UpdateHeightSliderText()
+    local slider = sliders.frameHeight
+    if not slider then return end
+    local label, tooltip = GetHeightSliderText()
+    slider.Label:SetText(label)
+    slider.tpHover.title = label
+    slider.tpHover.body = tooltip
+end
+
+SETTING_EFFECTS.autoFitHeight = function()
+    UpdateHeightSliderText()
+    addon:UpdateAutoFitHeight()
+end
+
 -- Picking a border also sets Border Size to the size that texture is drawn for.
 SETTING_EFFECTS.borderStyle = function(name)
     local _, edgeSize = addon:ResolvePanelMedia("border", name)
@@ -825,6 +852,7 @@ local function InitUI()
     local frameWidthSlider, frameHeightSlider
     left, leftY = StartColumnSection(appearance, "Dimensions", y, 1)
     leftY = CreateCheckbox(left, "Match Game Tracker", "matchBlizzardTracker", "Place and size the tracker exactly over the game's own objective tracker, following any changes you make to it in the game's Edit Mode. Turns itself off as soon as you drag or resize TrackerPlus yourself; re-check it to snap back.", leftY)
+    leftY = CreateCheckbox(left, "Auto Fit Tracker Height", "autoFitHeight", "Shrink the tracker to fit what it's showing, so there's no empty space below the last entry. It never gets taller than Max Height, which is what the Height slider becomes while this is on; past that, the list scrolls. Dragging a bottom corner then changes only the width. With Match Game Tracker on, the game's tracker sets Max Height.", leftY)
     leftY = CreateDropdown(left, "Anchor", "frameAnchor", {
         {text = "Top Left", value = "TOPLEFT"},
         {text = "Top", value = "TOP"},
@@ -837,7 +865,8 @@ local function InitUI()
         {text = "Bottom Right", value = "BOTTOMRIGHT"},
     }, "The point of the tracker that stays in place when it's resized. Top Right grows down and to the left; Bottom Left grows up and to the right.", leftY)
     leftY, frameWidthSlider = CreateSlider(left, "Width", "frameWidth", 150, 500, 1, "Width of the tracker frame. Set by the game's tracker while Match Game Tracker is on.", leftY)
-    leftY, frameHeightSlider = CreateSlider(left, "Height", "frameHeight", 200, 800, 1, "Height of the tracker frame. Set by the game's tracker while Match Game Tracker is on.", leftY)
+    local heightLabel, heightTooltip = GetHeightSliderText()
+    leftY, frameHeightSlider = CreateSlider(left, heightLabel, "frameHeight", 200, 800, 1, heightTooltip, leftY)
     leftY = CreateSlider(left, "Scale", "frameScale", 0.5, 2.0, 0.1, "Scale of the tracker frame.", leftY)
     AddDependency(function(db) return not db.matchBlizzardTracker end, frameWidthSlider, frameHeightSlider)
 

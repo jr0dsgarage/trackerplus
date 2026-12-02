@@ -2,7 +2,8 @@
 local addonName, addon = ...
 local ipairs, wipe = ipairs, wipe
 local InCombatLockdown = InCombatLockdown
-local max, min, floor = math.max, math.min, math.floor
+local max, min, floor, ceil, abs = math.max, math.min, math.floor, math.ceil, math.abs
+local unpack = unpack
 
 -- Tracker frame UI with scrollable content (no visible scrollbar)
 local trackerFrame = nil
@@ -20,6 +21,8 @@ local HEADER_TOP_INSET = 2
 addon.HEADER_TOP_INSET = HEADER_TOP_INSET
 -- Vertical space reserved for the title bar (inset + header art + 1px seam).
 local HEADER_H = HEADER_TOP_INSET + 25
+-- The drag-to-resize grips in the bottom corners.
+local RESIZE_GRIP_SIZE = 16
 
 -- Keep the scroll gradients spanning the full tracker width while tracking the
 -- scrollable area vertically.
@@ -90,12 +93,40 @@ end
 
 -- Saves a drag-resize as whole pixels. Sizing leaves the frame at a fractional size, so the
 -- frame is snapped to the rounded values too, keeping what's shown and what's saved the same.
+-- With Auto Fit Tracker Height on, only the width is the player's to drag (see
+-- HoldHeightWhileSizing); the height stays fitted, up to the Max Height slider.
 local function SaveDraggedSize()
     local width = floor(trackerFrame:GetWidth() + 0.5)
-    local height = floor(trackerFrame:GetHeight() + 0.5)
     addon.db.frameWidth = width
+    if addon.db.autoFitHeight then
+        trackerFrame:SetWidth(width)
+        return
+    end
+    local height = floor(trackerFrame:GetHeight() + 0.5)
     addon.db.frameHeight = height
     trackerFrame:SetSize(width, height)
+end
+
+-- The resize bounds in place before HoldHeightWhileSizing replaced them; nil otherwise.
+local resizeBoundsBeforeDrag = nil
+-- Wider than any screen: the width stays free while the height is held.
+local UNBOUNDED_WIDTH = 10000
+
+-- With Auto Fit Tracker Height on, a corner drag changes only the width: the height is
+-- held where it is for the length of the drag, rather than following the mouse and then
+-- snapping back to the fitted height on release.
+local function HoldHeightWhileSizing()
+    if not (addon.db.autoFitHeight and trackerFrame.GetResizeBounds and trackerFrame.SetResizeBounds) then return end
+    local minWidth, minHeight, maxWidth, maxHeight = trackerFrame:GetResizeBounds()
+    resizeBoundsBeforeDrag = { minWidth, minHeight, maxWidth, maxHeight }
+    local height = trackerFrame:GetHeight()
+    trackerFrame:SetResizeBounds(minWidth or 0, height, UNBOUNDED_WIDTH, height)
+end
+
+local function ReleaseHeightAfterSizing()
+    if not resizeBoundsBeforeDrag then return end
+    trackerFrame:SetResizeBounds(unpack(resizeBoundsBeforeDrag))
+    resizeBoundsBeforeDrag = nil
 end
 
 -- Re-anchors the tracker by db.frameAnchor (e.g. TOPRIGHT) without moving it on
@@ -252,12 +283,15 @@ local function OnDragStop()
     -- Swap to the chosen anchor (and save that) so later resizes keep it fixed.
     addon:ApplyTrackerAnchor()
     addon:ClaimManualGeometry()
+    -- Auto Fit Tracker Height leaves the frame alone mid-drag; catch up on any change.
+    addon:UpdateAutoFitHeight()
 end
 
 local function OnResizeGripUp()
     if activeDrag ~= "size" then return end
     activeDrag = nil
     trackerFrame:StopMovingOrSizing()
+    ReleaseHeightAfterSizing()
     SaveDraggedSize()
     addon:ApplyTrackerAnchor()
     addon:ClaimManualGeometry()
@@ -279,7 +313,7 @@ end
 -- A corner drag-to-resize grip. `flip` mirrors the art for the left corner.
 local function CreateResizeGrip(corner, flip)
     local grip = CreateFrame("Button", nil, trackerFrame)
-    grip:SetSize(16, 16)
+    grip:SetSize(RESIZE_GRIP_SIZE, RESIZE_GRIP_SIZE)
     grip:SetPoint(corner)
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
@@ -292,6 +326,7 @@ local function CreateResizeGrip(corner, flip)
     grip:SetScript("OnMouseDown", function()
         if not CanStartDrag() then return end
         activeDrag = "size"
+        HoldHeightWhileSizing()
         trackerFrame:StartSizing(corner)
     end)
     grip:SetScript("OnMouseUp", OnResizeGripUp)
@@ -647,6 +682,93 @@ function addon:UpdateLayoutAnchors()
     end
 end
 
+-- Keeps the list's scroll position inside its range once the content or the tracker
+-- has changed height, and updates the edge shadows to match.
+function addon:UpdateScrollRange()
+    if not scrollFrame then return end
+    scrollFrame:UpdateScrollChildRect()
+    local maxScroll = scrollFrame:GetVerticalScrollRange()
+    if scrollFrame:GetVerticalScroll() > maxScroll and not self:IsCombatLocked(scrollFrame) then
+        scrollFrame:SetVerticalScroll(maxScroll)
+    end
+    self:UpdateScrollShadows()
+end
+
+------------------------------------------------------------------------------
+-- Auto Fit Tracker Height
+-- With db.autoFitHeight on, the tracker is only as tall as what it shows, and
+-- db.frameHeight (Max Height in Settings) is the most it grows to; past that the
+-- list scrolls as usual.
+------------------------------------------------------------------------------
+
+-- Any shorter and the bottom-corner resize grips would overlap the title bar.
+local MIN_FITTED_HEIGHT = HEADER_H + RESIZE_GRIP_SIZE
+
+-- The height that shows everything without scrolling, added up the way
+-- UpdateLayoutAnchors stacks it: title bar, top-pinned sections, the list, then
+-- Bonus Objectives and World Quests. nil while the sections don't exist yet
+-- (CreateTrackerFrame makes the list's content frame after all of them).
+local function MeasureFittedHeight(self)
+    local content = self.contentFrame
+    if not content then return nil end
+
+    local height = HEADER_H
+    for _, key in ipairs(TOP_SECTIONS) do
+        local frame = self[key]
+        if SectionHeight(frame) > 0 then
+            -- Each is followed by a LAYOUT_PAD gap: to the next section, or from the
+            -- last one to the list.
+            height = height + frame:GetHeight() + LAYOUT_PAD
+        end
+    end
+
+    height = height + content:GetHeight()
+
+    -- CreateTrackerFrame puts the world quest frame LAYOUT_SIDE above the bottom edge
+    -- and Bonus Objectives on top of it, whether or not world quests are showing.
+    -- With neither showing, the list stops LAYOUT_SIDE short of the bottom.
+    local bonusFrame, worldQuestFrame = self.bonusFrame, self.worldQuestFrame
+    if SectionHeight(bonusFrame) > 0 then
+        height = height + bonusFrame:GetHeight() + worldQuestFrame:GetHeight() + LAYOUT_SIDE
+    elseif SectionHeight(worldQuestFrame) > 0 then
+        height = height + worldQuestFrame:GetHeight() + LAYOUT_SIDE
+    else
+        height = height + LAYOUT_SIDE
+    end
+
+    -- Rounded up, so a fraction of a pixel never leaves the list scrollable.
+    return max(ceil(height), MIN_FITTED_HEIGHT)
+end
+
+-- The height the tracker is drawn at: db.frameHeight, or with Auto Fit Tracker Height
+-- on, just enough for what it shows, and never more than db.frameHeight.
+function addon:GetTrackerFrameHeight()
+    local db = self.db
+    if not db.autoFitHeight then return db.frameHeight end
+    local fitted = MeasureFittedHeight(self)
+    return fitted and min(fitted, db.frameHeight) or db.frameHeight
+end
+
+-- Applies GetTrackerFrameHeight, keeping the Anchor point where it is. Run after
+-- anything that changes how tall the tracker's contents are; it's also what puts the
+-- tracker back at db.frameHeight when Auto Fit Tracker Height is turned off.
+function addon:UpdateAutoFitHeight()
+    if not trackerFrame or self.db.minimized then return end
+    -- Not out from under a move or resize; both run this again when they end.
+    if activeDrag then return end
+
+    local height = self:GetTrackerFrameHeight()
+    if abs(trackerFrame:GetHeight() - height) < 0.5 then return end
+    if self:IsCombatLocked(trackerFrame) then
+        self:RepaintAfterCombat()
+        return
+    end
+
+    ApplyTrackerAnchor()
+    trackerFrame:SetHeight(height)
+    self:UpdateScrollRange()
+end
+
 -- Update tracker appearance (colors, fonts, etc.)
 function addon:UpdateTrackerAppearance()
     if not trackerFrame then return end
@@ -792,7 +914,7 @@ function addon:UpdateTrackerAppearance()
 
     -- Update size, keeping the chosen anchor point where it is
     ApplyTrackerAnchor()
-    trackerFrame:SetSize(db.frameWidth, db.frameHeight)
+    trackerFrame:SetSize(db.frameWidth, self:GetTrackerFrameHeight())
 
     -- Update content width synchronously
     self:UpdateContentWidth()

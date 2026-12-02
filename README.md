@@ -199,6 +199,8 @@ On first load TrackerPlus sits exactly where the game's own tracker is, at the s
 
 To place it yourself, unlock the frame, drag the title bar to move it and drag a bottom corner to resize it. Match Game Tracker turns itself off the moment you do; check it again to snap back. **Anchor** picks which point of the tracker stays put as it grows and shrinks.
 
+Turn on **Auto Fit Tracker Height** and the tracker is only as tall as what it's showing, so there's no empty space under the last entry. The Height slider becomes **Max Height**: the tracker never grows past it, and the list scrolls once it's full. While it's on, dragging a bottom corner changes only the width. It works with Match Game Tracker too, with the game's tracker setting the Max Height.
+
 The tracker can also be hidden in instances, in combat, or while nothing is tracked.
 
 ## World map pins
@@ -248,7 +250,7 @@ Type `/tp`, click the gear on the title bar, or open **Game Menu → Options →
 | **TrackerPlus** | Turn the tracker on or off, lock it, show tooltips; hide it in instances, in combat or when empty; Campaign in Active Quest and Follow the Arrow; reset all settings. |
 | **Tracking Panel** | Show quest level, show party members on quest, color by difficulty, sort order; auto-track nearby quests and auto fill; track completed quests, and whether their Ready to Turn In section is grouped by zone and goes above or below Quests; which content types to show, and (with Spoken loaded) the Play buttons. Sort order can be by difficulty (easiest or hardest first), by proximity, or alphabetical. |
 | **Nameplates** | Everything under [Nameplate highlights](#nameplate-highlights). |
-| **Appearance** | Match Game Tracker, anchor, width, height and scale; background and border textures and colors, and a textured background's opacity; header icon and background; row background; quest area marker; progress bar border and texture; fonts and sizes for headers, quest names and objectives; colors for text and each content type. |
+| **Appearance** | Match Game Tracker, auto fit tracker height, anchor, width, height (or max height) and scale; background and border textures and colors, and a textured background's opacity; header icon and background; row background; quest area marker; progress bar border and texture; fonts and sizes for headers, quest names and objectives; colors for text and each content type. |
 | **Layout** | Indents and spacing. |
 | **Map Pins** | Everything under [World map pins](#world-map-pins). |
 | **Debug** | Logging and layout overlays, for troubleshooting. |

@@ -186,16 +186,12 @@ function addon:UpdateTrackerDisplay(trackables)
     -- header and pinned sections take their share), so any padding here scrolls as blank space.
     contentFrame:SetHeight(max(yOffset, 1))
 
-    -- Content can shrink while scrolled down; keep the view inside the new range.
-    local scrollFrame = self.scrollFrame
-    scrollFrame:UpdateScrollChildRect()
-    local maxScroll = scrollFrame:GetVerticalScrollRange()
-    if scrollFrame:GetVerticalScroll() > maxScroll then
-        scrollFrame:SetVerticalScroll(maxScroll)
-    end
+    -- With Auto Fit Tracker Height on, size the tracker to what was just drawn.
+    self:UpdateAutoFitHeight()
 
-    -- Update scroll shadow gradients based on new content size
-    self:UpdateScrollShadows()
+    -- Content can shrink while scrolled down; keep the view inside the new range,
+    -- and the scroll shadow gradients in step with it.
+    self:UpdateScrollRange()
 
     -- Hide only unused pooled buttons after this frame has been fully rendered.
     self:FinalizeButtonPool()

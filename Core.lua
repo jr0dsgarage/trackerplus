@@ -726,6 +726,7 @@ function addon:UpdateCombatFrameVisibility()
     self:FinishPinnedSection(self.scenarioFrame, scenarioYOffset, 1)
 
     self:UpdateLayoutAnchors()
+    self:UpdateAutoFitHeight()
     self:UpdateScrollShadows()
 end
 

@@ -33,6 +33,7 @@ The game's quest pins on the world map get a ring in the same difficulty color a
 ## Make it look how you want
 
 - **Match Game Tracker.** By default it sits exactly where the default tracker is and follows your Edit Mode changes. If you drag it somewhere yourself, that turns off.
+- **Auto fit height.** The tracker can shrink to fit what you're tracking, so there's no empty space under your last quest. It grows up to a max height you set and scrolls past that.
 - **Size, scale and anchor** settings, plus options to hide it in instances, in combat, or when nothing is tracked.
 - **Backgrounds, borders and row backgrounds.** You can use the game's own textures or anything that's registered with LibSharedMedia.
 - **Fonts and sizes** for headers, quest names and objectives, set separately.
