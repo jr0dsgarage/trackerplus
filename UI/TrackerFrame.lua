@@ -19,10 +19,31 @@ local SHADOW_BOTTOM_EXTRA_DROP = 3
 -- header art doesn't sit flush against the frame's top border.
 local HEADER_TOP_INSET = 2
 addon.HEADER_TOP_INSET = HEADER_TOP_INSET
+-- Height of the title bar art (trackerFrame.headerBg).
+local HEADER_BG_H = 24
+addon.HEADER_BG_H = HEADER_BG_H
 -- Vertical space reserved for the title bar (inset + header art + 1px seam).
-local HEADER_H = HEADER_TOP_INSET + 25
+local HEADER_H = HEADER_TOP_INSET + HEADER_BG_H + 1
 -- The drag-to-resize grips in the bottom corners.
 local RESIZE_GRIP_SIZE = 16
+
+-- The minimize/maximize button (CreateTrackerHeader): this size, this far in from the
+-- right end of the title bar art, and centred on its height.
+local MIN_MAX_BUTTON_SIZE = 24
+local MIN_MAX_BUTTON_INSET = 5
+addon.MIN_MAX_BUTTON_SIZE = MIN_MAX_BUTTON_SIZE
+addon.MIN_MAX_BUTTON_INSET = MIN_MAX_BUTTON_INSET
+-- Minimized, the tracker is a box this size with only that button in it.
+local MINIMIZED_SIZE = 34
+
+-- How far the title bar art is inset from the tracker's sides (see
+-- UpdateTrackerAppearance): the Quest Log style is narrower than the panel.
+local function HeaderSideInset(style)
+    return style == "questlog" and 2 or 0
+end
+
+-- Where the tracker goes when nothing is saved and it isn't matching the game's tracker.
+local DEFAULT_POSITION = { point = "TOPRIGHT", relativePoint = "TOPRIGHT", x = -50, y = -200 }
 
 -- Keep the scroll gradients spanning the full tracker width while tracking the
 -- scrollable area vertically.
@@ -129,6 +150,19 @@ local function ReleaseHeightAfterSizing()
     resizeBoundsBeforeDrag = nil
 end
 
+-- 0, 0.5 or 1: how far across and up a frame its `point` (TOPRIGHT, CENTER, ...) lies.
+local function PointFraction(point)
+    local x = point:find("LEFT") and 0 or point:find("RIGHT") and 1 or 0.5
+    local y = point:find("BOTTOM") and 0 or point:find("TOP") and 1 or 0.5
+    return x, y
+end
+
+-- UIParent's size in the tracker's own scale, the units of the tracker's SetPoint offsets.
+local function ParentSize()
+    local ratio = UIParent:GetEffectiveScale() / trackerFrame:GetEffectiveScale()
+    return UIParent:GetWidth() * ratio, UIParent:GetHeight() * ratio
+end
+
 -- Re-anchors the tracker by db.frameAnchor (e.g. TOPRIGHT) without moving it on
 -- screen, so resizing keeps that point fixed instead of growing around whatever
 -- anchor StartMoving happened to leave (often CENTER). The frame is tied to the same
@@ -146,25 +180,10 @@ local function ApplyTrackerAnchor()
     local top, bottom = trackerFrame:GetTop(), trackerFrame:GetBottom()
     if not (left and right and top and bottom) then return end
 
-    -- Offsets are in the tracker's own scale; express UIParent's size in it too.
-    local ratio = UIParent:GetEffectiveScale() / trackerFrame:GetEffectiveScale()
-    local parentW, parentH = UIParent:GetWidth() * ratio, UIParent:GetHeight() * ratio
-
-    local x, y
-    if anchor:find("LEFT") then
-        x = left
-    elseif anchor:find("RIGHT") then
-        x = right - parentW
-    else
-        x = (left + right) / 2 - parentW / 2
-    end
-    if anchor:find("TOP") then
-        y = top - parentH
-    elseif anchor:find("BOTTOM") then
-        y = bottom
-    else
-        y = (top + bottom) / 2 - parentH / 2
-    end
+    local parentW, parentH = ParentSize()
+    local fx, fy = PointFraction(anchor)
+    local x = left + (right - left) * fx - parentW * fx
+    local y = bottom + (top - bottom) * fy - parentH * fy
 
     trackerFrame:ClearAllPoints()
     trackerFrame:SetPoint(anchor, UIParent, anchor, x, y)
@@ -181,7 +200,65 @@ function addon:ApplyTrackerAnchor()
     ApplyTrackerAnchor()
 end
 
--- Puts the tracker where it belongs. Run on creation and on every PLAYER_ENTERING_WORLD.
+------------------------------------------------------------------------------
+-- Minimized tracker
+--
+-- Minimized, the tracker shrinks to a MINIMIZED_SIZE box holding only its maximize
+-- button, centred where the minimize button is on the full-size tracker, so the
+-- button doesn't move when it's clicked.
+--
+-- db.framePosition is always where the full-size tracker goes, never the box. The box
+-- is worked out from it every time it's placed (on login, every loading screen and
+-- every Match Game Tracker sync), so it comes back in the same spot after a relog
+-- and can't drift. While minimized, framePosition holds the tracker's top-right
+-- corner (its TOPRIGHT on the screen's BOTTOMLEFT), which is all the box needs to
+-- know; maximizing puts the tracker back by that corner, then returns it to
+-- db.frameAnchor.
+------------------------------------------------------------------------------
+
+-- Offsets from the full-size tracker's top-right corner to the centre of its minimize
+-- button, which is where the box is centred.
+local function MinMaxButtonOffsets()
+    local dx = HeaderSideInset(addon.db.headerBackgroundStyle or "tracker")
+        + MIN_MAX_BUTTON_INSET + MIN_MAX_BUTTON_SIZE / 2
+    local dy = HEADER_TOP_INSET + HEADER_BG_H / 2
+    return dx, dy
+end
+
+-- Shrinks the tracker to the box, for a full-size tracker whose top-right corner is
+-- (right, top), measured from the screen's bottom-left in the tracker's own scale.
+function addon:PlaceMinimizedBox(right, top)
+    if not trackerFrame then return end
+    local dx, dy = MinMaxButtonOffsets()
+    trackerFrame:ClearAllPoints()
+    trackerFrame:SetSize(MINIMIZED_SIZE, MINIMIZED_SIZE)
+    trackerFrame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", right - dx, top - dy)
+end
+
+-- The top-right corner, from the screen's bottom-left, of a width x height tracker
+-- placed at `pos`. Worked out rather than read off the frame, so it doesn't depend on
+-- the frame having been laid out yet.
+local function TopRightOf(pos, width, height)
+    local parentW, parentH = ParentSize()
+    local px, py = PointFraction(pos.point)
+    local rx, ry = PointFraction(pos.relativePoint or pos.point)
+    return parentW * rx + pos.x + width * (1 - px), parentH * ry + pos.y + height * (1 - py)
+end
+
+-- A box the player dragged: the tracker moves with it, and opens out from there.
+local function SaveMinimizedBoxPosition()
+    local centerX, centerY = trackerFrame:GetCenter()
+    if not (centerX and centerY) then return end
+    local dx, dy = MinMaxButtonOffsets()
+    local right, top = centerX + dx, centerY + dy
+    addon.db.framePosition = { point = "TOPRIGHT", relativePoint = "BOTTOMLEFT", x = right, y = top }
+    -- Anchored the way it's placed on login, not wherever StopMovingOrSizing left it.
+    addon:PlaceMinimizedBox(right, top)
+end
+
+-- Puts the tracker where it belongs: over the game's own tracker while Match Game
+-- Tracker is on, otherwise at db.framePosition; minimized, as the box on that spot's
+-- minimize button. Run on creation, on every PLAYER_ENTERING_WORLD and on maximize.
 function addon:RestorePosition()
     if not trackerFrame then return end
     if self:IsCombatLocked(trackerFrame) then
@@ -191,17 +268,56 @@ function addon:RestorePosition()
 
     -- Until the player positions the tracker themselves, sit exactly on top of
     -- the game's own tracker so this is a drop-in replacement on first load.
+    -- Minimized, this places the box too.
     if self:SyncWithBlizzardTracker() then
         return
     end
 
-    local pos = self.db.framePosition
-    trackerFrame:ClearAllPoints()
-    if pos and pos.point and pos.x and pos.y then
-        trackerFrame:SetPoint(pos.point, UIParent, pos.relativePoint or pos.point, pos.x, pos.y)
-    else
-        trackerFrame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -50, -200)
+    local db = self.db
+    local pos = db.framePosition
+    if not (pos and pos.point and pos.x and pos.y) then
+        pos = DEFAULT_POSITION
     end
+
+    if db.minimized then
+        self:PlaceMinimizedBox(TopRightOf(pos, db.frameWidth, db.frameHeight))
+        return
+    end
+
+    trackerFrame:ClearAllPoints()
+    trackerFrame:SetPoint(pos.point, UIParent, pos.relativePoint or pos.point, pos.x, pos.y)
+end
+
+-- Minimizes or maximizes the tracker (the title bar button). Callers check combat
+-- first: resizing the tracker and hiding its sections is blocked then.
+function addon:SetMinimized(minimized)
+    if not trackerFrame then return end
+    local db = self.db
+    minimized = minimized and true or false
+    if (db.minimized == true) == minimized then return end
+
+    if minimized then
+        -- Where the tracker is now is where it comes back to, and where the box goes.
+        local right, top = trackerFrame:GetRight(), trackerFrame:GetTop()
+        db.minimized = true
+        self:UpdateMinMaxChrome()
+        if right and top then
+            db.framePosition = { point = "TOPRIGHT", relativePoint = "BOTTOMLEFT", x = right, y = top }
+            self:PlaceMinimizedBox(right, top)
+        else
+            self:RestorePosition()
+        end
+        return
+    end
+
+    db.minimized = false
+    -- Chrome first: Auto Fit Tracker Height measures the sections this shows again.
+    self:UpdateMinMaxChrome()
+    trackerFrame:SetSize(db.frameWidth, self:GetTrackerFrameHeight())
+    self:RestorePosition()
+    ApplyTrackerAnchor()
+    self:RefreshDisplay()
+    self:RefreshQuestTimers()
 end
 
 -- Create the main tracker frame
@@ -277,6 +393,11 @@ local function OnDragStop()
     if activeDrag ~= "move" then return end
     activeDrag = nil
     trackerFrame:StopMovingOrSizing()
+    if addon.db.minimized then
+        SaveMinimizedBoxPosition()
+        addon:ClaimManualGeometry()
+        return
+    end
     -- Save position including relativePoint
     local point, _, relativePoint, x, y = trackerFrame:GetPoint()
     addon.db.framePosition = {point = point, relativePoint = relativePoint, x = x, y = y}
@@ -343,6 +464,9 @@ function addon:CreateTrackerFrame()
     -- Published now, not at the end: RestorePosition (below) already needs it.
     self.trackerFrame = trackerFrame
     trackerFrame:SetSize(self.db.frameWidth, self.db.frameHeight)
+    -- Scaled before RestorePosition, which works out a minimized tracker's spot in the
+    -- tracker's own scale. UpdateTrackerAppearance keeps it up to date from here on.
+    trackerFrame:SetScale(self.db.frameScale or 1)
     -- Sit in the same strata as the frame we replace (see MatchBlizzardTrackerStrata).
     self:MatchBlizzardTrackerStrata()
     -- Within that strata, sit above Blizzard's suppressed tracker and its children,
@@ -512,8 +636,11 @@ function addon:UpdateTrackerLock()
     else
         trackerFrame:EnableMouse(not locked)
     end
-    trackerFrame.resizeBR:SetShown(not locked)
-    trackerFrame.resizeBL:SetShown(not locked)
+    -- No resize grips on the minimized box: dragging one would save the box's size
+    -- as the tracker's.
+    local showGrips = not locked and not self.db.minimized
+    trackerFrame.resizeBR:SetShown(showGrips)
+    trackerFrame.resizeBL:SetShown(showGrips)
 
     -- Gold when locked, grey when unlocked.
     local lockTex = trackerFrame.lockBtn._lockTex
@@ -847,7 +974,7 @@ function addon:UpdateTrackerAppearance()
     s.headerBackgroundStyle = bgStyle
 
     if db.minimized then
-        trackerFrame:SetSize(34, 34)
+        trackerFrame:SetSize(MINIMIZED_SIZE, MINIMIZED_SIZE)
         trackerFrame:SetScale(db.frameScale)
         return
     end
@@ -939,8 +1066,9 @@ function addon:UpdateTrackerAppearance()
             trackerFrame.headerBg:SetColorTexture(0, 0, 0, 0)
         elseif bgStyle == "questlog" then
             -- Initial Quest Log style adjustments (shrink width by 4px total)
-            trackerFrame.headerBg:SetPoint("TOPLEFT", 2, -HEADER_TOP_INSET)
-            trackerFrame.headerBg:SetPoint("TOPRIGHT", -2, -HEADER_TOP_INSET)
+            local inset = HeaderSideInset(bgStyle)
+            trackerFrame.headerBg:SetPoint("TOPLEFT", inset, -HEADER_TOP_INSET)
+            trackerFrame.headerBg:SetPoint("TOPRIGHT", -inset, -HEADER_TOP_INSET)
 
             if trackerFrame.headerBg.SetAtlas then
                 trackerFrame.headerBg:SetAtlas("QuestLog-tab")
@@ -963,7 +1091,7 @@ function addon:UpdateTrackerAppearance()
             end
             trackerFrame.headerBg:SetVertexColor(1, 1, 1, 1)
         end
-        trackerFrame.headerBg:SetHeight(24)
+        trackerFrame.headerBg:SetHeight(HEADER_BG_H)
     end
 end
 

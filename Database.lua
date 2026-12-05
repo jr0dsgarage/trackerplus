@@ -145,6 +145,7 @@ local DEFAULTS = {
     sortMethod = "difficulty_asc",  -- "difficulty_asc", "difficulty_desc", "proximity", "alphabetical"
 
     -- State
+    minimized = false, -- Shrunk to its maximize button (UI/TrackerFrame.lua, "Minimized tracker")
     collapsedHeaders = {},
     collapsedSections = {},
 
@@ -224,6 +225,29 @@ local function DeepCopy(orig, copies)
 end
 addon.DeepCopy = DeepCopy
 
+-- True for the spot older versions saved for the minimized button itself: its centre,
+-- anchored to the screen's bottom-left.
+local function IsMinimizedButtonSpot(pos)
+    return type(pos) == "table" and pos.point == "CENTER" and pos.relativePoint == "BOTTOMLEFT"
+end
+
+-- Brings settings saved by older versions up to date. Safe to run on every load.
+local function MigrateSettings(settings)
+    -- Older versions kept the minimized button's own spot in framePosition and the
+    -- tracker's in savedPoint. Logging in minimized then saved the button's spot over
+    -- savedPoint too, and moved the button further toward the screen's corner, often
+    -- out of sight under the minimap. framePosition is now always the tracker's own
+    -- position. A savedPoint that's really the button's spot is no use, so the tracker
+    -- goes back to its default spot (or onto the game's tracker) instead.
+    if settings.minimized and IsMinimizedButtonSpot(settings.framePosition) then
+        local saved = settings.savedPoint
+        local usable = type(saved) == "table" and saved.point and saved.x and saved.y
+            and not IsMinimizedButtonSpot(saved)
+        settings.framePosition = usable and saved or nil
+    end
+    settings.savedPoint, settings.savedWidth, settings.savedHeight = nil, nil, nil
+end
+
 -- Initialize database
 function addon:InitDatabase()
     -- Create saved variables table if it doesn't exist
@@ -245,6 +269,7 @@ function addon:InitDatabase()
         end
     end
 
+    MigrateSettings(TrackerPlusDB.settings)
     ApplyClientRestrictions(TrackerPlusDB.settings)
 
     -- Create reference to settings

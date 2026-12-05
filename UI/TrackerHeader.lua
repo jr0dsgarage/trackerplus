@@ -75,7 +75,7 @@ function addon:CreateTrackerHeader(trackerFrame)
     trackerFrame.headerBg = trackerFrame:CreateTexture(nil, "BACKGROUND")
     trackerFrame.headerBg:SetPoint("TOPLEFT", 0, -addon.HEADER_TOP_INSET)
     trackerFrame.headerBg:SetPoint("TOPRIGHT", 0, -addon.HEADER_TOP_INSET)
-    trackerFrame.headerBg:SetHeight(24) -- Standard header height
+    trackerFrame.headerBg:SetHeight(addon.HEADER_BG_H)
 
     -- Title Header (Left aligned)
     trackerFrame.title = trackerFrame:CreateFontString(nil, "OVERLAY")
@@ -225,13 +225,11 @@ function addon:CreateTrackerHeader(trackerFrame)
         addon.OpenSettings()
     end)
 
-    -- Minimize/Maximize Button
+    -- Minimize/Maximize Button. Minimized, it's all that's left of the tracker (see
+    -- "Minimized tracker" in TrackerFrame.lua). Its art and anchor are set by
+    -- UpdateMinMaxChrome, below.
     trackerFrame.minMaxBtn = CreateFrame("Button", nil, trackerFrame)
-    trackerFrame.minMaxBtn:SetSize(24, 24) -- 1.5x bigger
-    -- Center vertically relative to header
-    trackerFrame.minMaxBtn:SetPoint("RIGHT", trackerFrame.headerBg, "RIGHT", -5, 0)
-    trackerFrame.minMaxBtn:SetNormalAtlas("UI-QuestTrackerButton-Secondary-Collapse")
-    trackerFrame.minMaxBtn:SetPushedAtlas("UI-QuestTrackerButton-Secondary-Collapse")
+    trackerFrame.minMaxBtn:SetSize(addon.MIN_MAX_BUTTON_SIZE, addon.MIN_MAX_BUTTON_SIZE)
     trackerFrame.minMaxBtn:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight")
 
     -- Keep the header chrome above everything the tracker renders. Pooled rows and
@@ -248,152 +246,6 @@ function addon:CreateTrackerHeader(trackerFrame)
     trackerFrame.settingsBtn:SetFrameLevel(chromeLevel)
     trackerFrame.minMaxBtn:SetFrameLevel(chromeLevel)
 
-    local function UpdateMinMaxState()
-        if addon.db.minimized then
-            -- Minimized State: Only Maximize button visible
-            -- Save current dimensions if not already small
-            if trackerFrame:GetWidth() > 50 then
-                 addon.db.savedWidth = trackerFrame:GetWidth()
-                 addon.db.savedHeight = trackerFrame:GetHeight()
-
-                 -- Save position
-                 local point, relativeTo, relativePoint, x, y = trackerFrame:GetPoint()
-                 -- Ensure we only save if relativeTo is UIParent or nil (Screen), otherwise default logic
-                 if relativeTo == UIParent or relativeTo == nil then
-                      addon.db.savedPoint = {point = point, relativePoint = relativePoint, x = x, y = y}
-                 end
-
-                 -- Capture geometry before clearing points: an unanchored frame
-                 -- reports nil edges.
-                 --
-                 -- The collapsed frame is a 34x34 box with the button centred in it,
-                 -- so anchoring the box's CENTER to where the collapse button sits
-                 -- right now leaves the maximize button in exactly the same place.
-                 local btn = trackerFrame.minMaxBtn
-                 local centerX, centerY
-                 if btn then
-                      local btnLeft, btnBottom = btn:GetLeft(), btn:GetBottom()
-                      if btnLeft and btnBottom then
-                           centerX = btnLeft + (btn:GetWidth() or 0) / 2
-                           centerY = btnBottom + (btn:GetHeight() or 0) / 2
-                      end
-                 end
-
-                 local top = trackerFrame:GetTop()
-                 local right = trackerFrame:GetRight()
-
-                 trackerFrame:ClearAllPoints()
-
-                 if centerX and centerY then
-                      trackerFrame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", centerX, centerY)
-                 elseif right and top then
-                      -- Button not laid out yet; keep the tracker's top-right corner,
-                      -- which is the corner the header chrome is anchored to.
-                      trackerFrame:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
-                 end
-            end
-
-            -- Size to fit just the button (plus defined border padding)
-            -- 34x34 box allows 24x24 button to sit with 5px padding (34-24)/2 = 5
-            trackerFrame:SetSize(34, 34)
-
-            -- Gold-only textures (Plus)
-            -- Quest Log option (Atlas)
-            trackerFrame.minMaxBtn:SetNormalAtlas("UI-QuestTrackerButton-Secondary-Expand")
-            trackerFrame.minMaxBtn:SetPushedAtlas("UI-QuestTrackerButton-Secondary-Expand")
-
-            -- Hide Elements
-            trackerFrame.settingsBtn:Hide()
-            trackerFrame.lockBtn:Hide()
-            trackerFrame.autoMinBtn:Hide()
-            trackerFrame.autoTrackBtn:Hide()
-            trackerFrame.completedBtn:Hide()
-            trackerFrame.ftaToggleBtn:Hide()
-            trackerFrame.title:Hide()
-            trackerFrame.headerBg:Hide()
-            trackerFrame.bg:Hide()
-            if trackerFrame.border then trackerFrame.border:Hide() end
-            trackerFrame.resizeBR:Hide()
-            trackerFrame.resizeBL:Hide()
-            self.scrollFrame:Hide()
-            self.scrollShadowTop:Hide()
-            self.scrollShadowBottom:Hide()
-            self.scenarioFrame:Hide()
-            self.activeQuestFrame:Hide()
-            self.ftaFrame:Hide()
-            self.campaignFrame:Hide()
-            self.completedQuestFrame:Hide()
-            self.bonusFrame:Hide()
-            self.worldQuestFrame:Hide()
-            self.questTimerFrame:Hide()
-
-            -- Center button
-            trackerFrame.minMaxBtn:ClearAllPoints()
-            trackerFrame.minMaxBtn:SetPoint("CENTER", trackerFrame, "CENTER", 0, 0)
-        else
-            -- Restored State
-            trackerFrame:SetSize(addon.db.savedWidth or 300, addon.db.savedHeight or 400)
-
-            -- Restore Position if saved
-            if addon.db.savedPoint then
-                 trackerFrame:ClearAllPoints()
-                 local point = addon.db.savedPoint.point or "TOPLEFT"
-                 local relativePoint = addon.db.savedPoint.relativePoint or "TOPLEFT"
-                 local x = addon.db.savedPoint.x or 100
-                 local y = addon.db.savedPoint.y or -200
-                 trackerFrame:SetPoint(point, UIParent, relativePoint, x, y)
-                 addon.db.savedPoint = nil
-            end
-
-            -- Gold-only textures (Minus)
-            trackerFrame.minMaxBtn:SetNormalAtlas("UI-QuestTrackerButton-Secondary-Collapse")
-            trackerFrame.minMaxBtn:SetPushedAtlas("UI-QuestTrackerButton-Secondary-Collapse")
-
-            -- Show Elements
-            trackerFrame.settingsBtn:Show()
-            trackerFrame.lockBtn:Show()
-            trackerFrame.autoMinBtn:Show()
-            trackerFrame.autoTrackBtn:Show()
-            trackerFrame.completedBtn:Show()
-            -- Stays hidden when FollowTheArrow isn't loaded.
-            addon:UpdateFTAToggleVisibility()
-            trackerFrame.title:Show()
-            trackerFrame.headerBg:Show()
-            trackerFrame.bg:Show()
-            if trackerFrame.border then trackerFrame.border:Show() end
-            self.scrollFrame:Show()
-            self.scrollShadowTop:Show()
-            self.scrollShadowBottom:Show()
-            -- Sections come back with their last content straight away; the repaint
-            -- requested below then brings each up to date.
-            self.scenarioFrame:Show()
-            if self.activeQuestFrame:GetHeight() > 1 then self.activeQuestFrame:Show() end
-            if self.ftaFrame:GetHeight() > 1 then self.ftaFrame:Show() end
-            if self.campaignFrame:GetHeight() > 1 then self.campaignFrame:Show() end
-            if self.completedQuestFrame:GetHeight() > 1 then self.completedQuestFrame:Show() end
-            if self.bonusFrame:GetNumChildren() > 0 then self.bonusFrame:Show() end
-            if self.worldQuestFrame:GetNumChildren() > 0 then self.worldQuestFrame:Show() end
-
-            -- Always right-aligned, in the same chrome row as the settings, lock,
-            -- auto-minimize, auto-track, track completed quests and Follow the Arrow
-            -- buttons (anchored RIGHT at -34 to -134, 20 apart). Not
-            -- db.headerIconPosition: that places the expand/collapse icons
-            -- on headers inside the list, not the tracker window's own chrome.
-            trackerFrame.minMaxBtn:ClearAllPoints()
-            trackerFrame.minMaxBtn:SetPoint("RIGHT", trackerFrame.headerBg, "RIGHT", -5, 0)
-
-            addon:RefreshDisplay()
-            addon:RefreshQuestTimers()
-
-            -- Restore lock state (handles resize buttons)
-            addon:UpdateTrackerLock()
-        end
-
-        -- After manipulation, ensure position is saved so reloading keeps the anchor choice
-        local point, relativeTo, relativePoint, x, y = trackerFrame:GetPoint()
-        addon.db.framePosition = {point = point, relativePoint = relativePoint, x = x, y = y}
-    end
-
     trackerFrame.minMaxBtn:SetScript("OnClick", function()
         -- Minimizing resizes the tracker and hides its sections, which combat blocks
         -- while it's protected (see IsCombatLocked in Core.lua).
@@ -401,10 +253,87 @@ function addon:CreateTrackerHeader(trackerFrame)
             addon:NotifyCombatBlocked()
             return
         end
-        addon.db.minimized = not addon.db.minimized
-        UpdateMinMaxState()
+        addon:SetMinimized(not addon.db.minimized)
     end)
 
-    -- Initialize state
-    UpdateMinMaxState()
+    -- Match the saved state. RestorePosition has already sized and placed the frame
+    -- for it, minimized or not.
+    self:UpdateMinMaxChrome()
+end
+
+-- Shows the tracker's chrome for db.minimized: minimized, nothing but the maximize
+-- button, centred in the box; otherwise everything, with the button back in the title
+-- bar. The frame's own size and position are SetMinimized's (TrackerFrame.lua).
+function addon:UpdateMinMaxChrome()
+    local trackerFrame = self.trackerFrame
+    local btn = trackerFrame.minMaxBtn
+    local minimized = self.db.minimized
+
+    local atlas = minimized and "UI-QuestTrackerButton-Secondary-Expand" or "UI-QuestTrackerButton-Secondary-Collapse"
+    btn:SetNormalAtlas(atlas)
+    btn:SetPushedAtlas(atlas)
+    btn:ClearAllPoints()
+
+    if minimized then
+        trackerFrame.settingsBtn:Hide()
+        trackerFrame.lockBtn:Hide()
+        trackerFrame.autoMinBtn:Hide()
+        trackerFrame.autoTrackBtn:Hide()
+        trackerFrame.completedBtn:Hide()
+        trackerFrame.ftaToggleBtn:Hide()
+        trackerFrame.title:Hide()
+        trackerFrame.headerBg:Hide()
+        trackerFrame.bg:Hide()
+        if trackerFrame.border then trackerFrame.border:Hide() end
+        trackerFrame.resizeBR:Hide()
+        trackerFrame.resizeBL:Hide()
+        self.scrollFrame:Hide()
+        self.scrollShadowTop:Hide()
+        self.scrollShadowBottom:Hide()
+        self.scenarioFrame:Hide()
+        self.activeQuestFrame:Hide()
+        self.ftaFrame:Hide()
+        self.campaignFrame:Hide()
+        self.completedQuestFrame:Hide()
+        self.bonusFrame:Hide()
+        self.worldQuestFrame:Hide()
+        self.questTimerFrame:Hide()
+
+        btn:SetPoint("CENTER", trackerFrame, "CENTER", 0, 0)
+        return
+    end
+
+    trackerFrame.settingsBtn:Show()
+    trackerFrame.lockBtn:Show()
+    trackerFrame.autoMinBtn:Show()
+    trackerFrame.autoTrackBtn:Show()
+    trackerFrame.completedBtn:Show()
+    -- Stays hidden when FollowTheArrow isn't loaded.
+    self:UpdateFTAToggleVisibility()
+    trackerFrame.title:Show()
+    trackerFrame.headerBg:Show()
+    trackerFrame.bg:Show()
+    if trackerFrame.border then trackerFrame.border:Show() end
+    self.scrollFrame:Show()
+    self.scrollShadowTop:Show()
+    self.scrollShadowBottom:Show()
+    -- Sections come back with their last content straight away; the repaint
+    -- SetMinimized requests then brings each up to date.
+    self.scenarioFrame:Show()
+    if self.activeQuestFrame:GetHeight() > 1 then self.activeQuestFrame:Show() end
+    if self.ftaFrame:GetHeight() > 1 then self.ftaFrame:Show() end
+    if self.campaignFrame:GetHeight() > 1 then self.campaignFrame:Show() end
+    if self.completedQuestFrame:GetHeight() > 1 then self.completedQuestFrame:Show() end
+    if self.bonusFrame:GetNumChildren() > 0 then self.bonusFrame:Show() end
+    if self.worldQuestFrame:GetNumChildren() > 0 then self.worldQuestFrame:Show() end
+
+    -- Always right-aligned, in the same chrome row as the settings, lock,
+    -- auto-minimize, auto-track, track completed quests and Follow the Arrow
+    -- buttons (anchored RIGHT at -34 to -134, 20 apart). Not
+    -- db.headerIconPosition: that places the expand/collapse icons
+    -- on headers inside the list, not the tracker window's own chrome.
+    btn:SetPoint("RIGHT", trackerFrame.headerBg, "RIGHT", -self.MIN_MAX_BUTTON_INSET, 0)
+
+    -- The lock state decides whether the resize grips show.
+    self:UpdateTrackerLock()
 end

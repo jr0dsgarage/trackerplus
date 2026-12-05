@@ -183,7 +183,7 @@ From right to left, the title bar buttons are:
 
 | Button | Does |
 | --- | --- |
-| **Minimize** | Shrinks the tracker to a single button in the same spot. Click it again to bring the tracker back. |
+| **Minimize** | Shrinks the tracker to a single button in the same spot. Click it again to bring the tracker back. It stays minimized, in the same spot, after a reload or relog. While the frame is unlocked you can drag the button, and the tracker opens from wherever you leave it. |
 | **Settings** (gear) | Opens the settings. |
 | **Lock** (padlock) | Locks or unlocks the frame. |
 | **A** | Turns [auto-minimize](#zone-headers-and-auto-minimize) on (gold) or off (gray). |

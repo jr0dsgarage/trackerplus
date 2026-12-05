@@ -78,7 +78,6 @@ function addon:SyncWithBlizzardTracker()
 
     local db = self.db
     if not db.matchBlizzardTracker then return false end
-    if db.minimized then return false end
 
     -- Sizing and moving the tracker is blocked in combat while it's protected.
     if self:IsCombatLocked(trackerFrame) then
@@ -97,6 +96,15 @@ function addon:SyncWithBlizzardTracker()
 
     db.frameWidth = floor((geo.width / dstScale) + 0.5)
     db.frameHeight = floor((geo.height / dstScale) + 0.5)
+    local left, top = geo.left / dstScale, geo.top / dstScale
+
+    -- Minimized, only the box moves: to where the minimize button is on the tracker
+    -- laid over the game's, the way maximizing will lay it out.
+    if db.minimized then
+        self:PlaceMinimizedBox(left + db.frameWidth, top)
+        self:UpdateSettingWidgets()
+        return true
+    end
 
     -- Apply the adopted size directly rather than going through
     -- UpdateTrackerAppearance: this also runs during CreateTrackerFrame, before the
@@ -108,7 +116,7 @@ function addon:SyncWithBlizzardTracker()
     self._appearanceState = nil
 
     trackerFrame:ClearAllPoints()
-    trackerFrame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", geo.left / dstScale, geo.top / dstScale)
+    trackerFrame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 
     -- With Auto Fit Tracker Height on, the game's tracker sets the Max Height, and the
     -- tracker shrinks from that box toward its Anchor point (by default, up to its top).
