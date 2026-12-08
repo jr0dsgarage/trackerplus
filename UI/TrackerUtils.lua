@@ -597,8 +597,16 @@ end
 --
 -- The quest is also given the quest list focus (see the section below), so it is
 -- scrolled to and highlighted if the player goes back from its details to the list.
+--
+-- In battlegrounds and arenas only the taint-free route is taken (Battleground mode,
+-- Core.lua): a map opened as us there can't play its open emote (a blocked action).
 function addon:OpenQuestLogToQuest(questID)
     if not questID then return end
+
+    if self.inPvP and C_Map and C_Map.OpenWorldMap then
+        C_Map.OpenWorldMap()
+        return
+    end
 
     self:SetQuestLogFocus(questID)
 

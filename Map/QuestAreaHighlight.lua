@@ -322,9 +322,9 @@ local ticker
 
 -- Starts or stops the watcher to match the setting. Off means no ticker at all, and
 -- any highlight already showing is cleared. A client without the minimap API never
--- starts it.
+-- starts it, and it stops in battlegrounds and arenas (Battleground mode, Core.lua).
 function addon:UpdateQuestAreaWatcher()
-    local enabled = self.db.highlightQuestsInArea and IsInsideQuestBlob
+    local enabled = self.db.highlightQuestsInArea and IsInsideQuestBlob and not self.inPvP
     if enabled and not ticker then
         ticker = C_Timer.NewTicker(TICK_SECONDS, Tick)
         Tick()

@@ -370,6 +370,10 @@ end
 function addon:RunAutoTrackPass()
     local nearby, completed = IsAutoTrackOn(), IsTrackCompletedOn()
     if not (nearby or completed) then return end
+    -- Paused in battlegrounds and arenas (Battleground mode, Core.lua). None of the
+    -- player's quests are near, so a pass would untrack them all, only to track them
+    -- again on the way out.
+    if addon.inPvP then return end
     -- Nothing reliable to rank against during a loading screen. Dungeons and raids
     -- often have no map at all, but their quests are found by header instead.
     local headers = GetInstanceHeaders()

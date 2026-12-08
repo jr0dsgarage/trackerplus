@@ -179,8 +179,10 @@ function addon:UpdateMapPOIOutline(pin)
     local normal = pin.NormalTexture
 
     -- Pins in the QuestDisabled style stay in the pool with their banner's alpha
-    -- zeroed; ringing one would draw a colored halo around nothing.
-    local wanted = db and db.colorMapPOIsByDifficulty and normal and (normal:GetAlpha() or 0) > 0
+    -- zeroed; ringing one would draw a colored halo around nothing. No rings in
+    -- battlegrounds and arenas (Battleground mode, Core.lua).
+    local wanted = db and db.colorMapPOIsByDifficulty and not self.inPvP
+        and normal and (normal:GetAlpha() or 0) > 0
 
     local questID = wanted and pin.GetQuestID and pin:GetQuestID()
     local color = questID and self:GetQuestTitleColorByQuestID(questID)

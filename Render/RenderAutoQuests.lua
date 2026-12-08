@@ -359,10 +359,11 @@ function addon:RenderAutoQuestSection(autoQuests)
 
     -- With no auto quests currently tracked, don't keep any persisted borrowed
     -- completion popup alive either. This prevents stale frames from lingering after
-    -- quest completion when Blizzard leaves a visible shell frame behind.
-    if self.db.minimized or #autoQuests == 0 then
+    -- quest completion when Blizzard leaves a visible shell frame behind. Nothing is
+    -- borrowed in battlegrounds and arenas (Battleground mode, Core.lua).
+    if self.db.minimized or #autoQuests == 0 or self.inPvP then
         self:ReleaseAutoQuestPopups()
-        self:LogAt("trace", "[AQ-PATH] minimized or no tracked autoQuests, force hiding completedQuestFrame")
+        self:LogAt("trace", "[AQ-PATH] minimized, in PvP or no tracked autoQuests, force hiding completedQuestFrame")
         return
     end
 

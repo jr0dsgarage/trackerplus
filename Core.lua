@@ -80,6 +80,10 @@ local function AnyChildVisible(...)
 end
 
 function addon:IsAnyScenarioTrackerActive()
+    -- In battlegrounds and arenas the game's tracker is left alone (see Battleground mode).
+    if self.inPvP then
+        return false
+    end
     if C_Scenario and C_Scenario.IsInScenario and C_Scenario.IsInScenario() then
         return true
     end
@@ -191,6 +195,9 @@ function addon:Initialize()
 
     -- Track nearby quests (header toggle / Settings > Tracking Panel > Quest Display)
     self:UpdateAutoTrackWatcher()
+
+    -- After a /reload in a battleground or arena; zoning in is caught by the events.
+    self:UpdateBattlegroundMode()
 
     -- Initial update
     self:RequestUpdate()
@@ -360,6 +367,96 @@ function addon:UpdateDefaultTrackerVisibility()
     end
 end
 
+-------------------------------------------------------------------------------
+-- Battleground mode
+--
+-- Battlegrounds and arenas make auras secret. Secure code can still read them, but
+-- tainted code gets an error. The game's tracker keeps running behind ours, and its
+-- scenario module reads a player aura on every update (ShouldShowMawBuffs). Its code
+-- can run as TrackerPlus: reacting to a watch or super-track change made from our
+-- buttons or by auto-track, or while its scenario frame is borrowed. Values written
+-- then taint its later updates for the rest of the session, so in PvP its updates
+-- failed, Edit Mode's too.
+--
+-- So while TrackerPlus stands in for it in PvP, the game's tracker has no modules,
+-- and its update ends before any aura is read. They go back when the player leaves,
+-- or when TrackerPlus is turned off. Only the tracker panel keeps working. These
+-- extras pause while addon.inPvP is set:
+--   * nameplate highlights (Nameplates/NameplatesCore.lua)
+--   * map pin rings and the quest area marker (Map/)
+--   * auto-track passes (Data/AutoTrackQuests.lua) and Follow the Arrow's
+--     super-tracking (Render/RenderFollowTheArrow.lua)
+--   * borrowing the game's scenario tracker and quest popups (Render/)
+--   * the quest log on a quest click: the map opens as M opens it (UI/TrackerUtils.lua)
+-------------------------------------------------------------------------------
+local detachedModules = {}
+
+local function IsInPvPInstance()
+    local inInstance, instanceType = IsInInstance()
+    return (inInstance and (instanceType == "pvp" or instanceType == "arena")) and true or false
+end
+
+-- Takes the modules off the game's tracker, or puts them back. Safe to repeat: a
+-- second detach also catches modules the game added back meanwhile.
+local function SetGameTrackerModulesDetached(detach)
+    local tracker = ObjectiveTrackerFrame
+    if not (tracker and type(tracker.modules) == "table"
+        and tracker.AddModule and tracker.RemoveModule) then
+        return
+    end
+
+    if detach then
+        -- Copied first: RemoveModule edits the list.
+        local modules = {}
+        for i, module in ipairs(tracker.modules) do
+            modules[i] = module
+        end
+        for _, module in ipairs(modules) do
+            tracker:RemoveModule(module)
+            if not tContains(detachedModules, module) then
+                detachedModules[#detachedModules + 1] = module
+            end
+        end
+    elseif #detachedModules > 0 then
+        -- The tracker puts them back in its own order on its next update.
+        for _, module in ipairs(detachedModules) do
+            tracker:AddModule(module)
+        end
+        wipe(detachedModules)
+        addon:LogAt("info", "Game tracker modules restored")
+    end
+end
+
+-- Called on zoning, at login and when TrackerPlus is turned on or off.
+function addon:UpdateBattlegroundMode()
+    local inPvP = IsInPvPInstance()
+    local changed = inPvP ~= (self.inPvP or false)
+    self.inPvP = inPvP
+
+    -- Putting a module back re-anchors its frame, which combat can block, so changes
+    -- to the game's tracker wait for combat to end, both ways.
+    if InCombatLockdown() then
+        self:AfterCombat("battlegroundMode", self.UpdateBattlegroundMode)
+    else
+        if inPvP then
+            -- Hand back what was borrowed from it first.
+            self:ReleaseScenarioTracker()
+            self:ReleaseAutoQuestPopups()
+        end
+        SetGameTrackerModulesDetached(inPvP and self.db.enabled)
+    end
+
+    if not changed then return end
+
+    self:LogAt("info", "Battleground mode %s", inPvP and "on" or "off")
+    self:UpdateQuestAreaWatcher()
+    self:RefreshMapPOIOutlines()
+    if self.Nameplates and self.Nameplates.RequestUpdate then
+        self.Nameplates:RequestUpdate()
+    end
+    self:RequestUpdate("full")
+end
+
 -- Registers an event that may not exist on every supported client.
 local function RegisterOptionalEvent(event)
     pcall(frame.RegisterEvent, frame, event)
@@ -456,6 +553,7 @@ end
 -- Event handler
 function addon:OnEvent(event, ...)
     if event == "PLAYER_ENTERING_WORLD" then
+        self:UpdateBattlegroundMode()
         self:RestorePosition()
         self:UpdateDefaultTrackerVisibility()
         self:RequestUpdate("full")
@@ -492,6 +590,10 @@ function addon:OnEvent(event, ...)
             self:RequestUpdate()
         end
     else
+        if event == "ZONE_CHANGED_NEW_AREA" then
+            self:UpdateBattlegroundMode()
+        end
+
         -- Route events to minimal dirty sections
         if event == "QUEST_ACCEPTED"
             or event == "QUEST_REMOVED"
@@ -827,6 +929,9 @@ function addon:ApplyEnabledState()
         self:SetTrackerVisible(false)
     end
     self:UpdateDefaultTrackerVisibility()
+    -- In a battleground or arena, the game's tracker gets its modules back while
+    -- TrackerPlus is off, and loses them again when it's turned back on.
+    self:UpdateBattlegroundMode()
     -- While disabled, UpdateTracker hands back what it borrowed from the game's
     -- tracker; once re-enabled, it repaints everything and shows the tracker again.
     self:RefreshDisplay()

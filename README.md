@@ -21,6 +21,7 @@ Works on Retail and on WoW Forever. Features that Forever doesn't have (campaign
   - [Clicking](#clicking)
   - [Title bar](#title-bar)
   - [Position and size](#position-and-size)
+  - [In battlegrounds and arenas](#in-battlegrounds-and-arenas)
 - [World map pins](#world-map-pins)
 - [Nameplate highlights](#nameplate-highlights)
 - [Settings](#settings)
@@ -162,7 +163,7 @@ Two settings just under **Track completed quests** change the section. They're g
 
 | On a… | Click | Shift-click | Right-click |
 | --- | --- | --- | --- |
-| Quest | Open the quest log on its details, as the default tracker does | Link it in chat | Menu: Focus Quest, Stop Tracking, Show in Quest Log, Share Quest (in a group), Link to Chat, Copy Wowhead Link, Abandon Quest. Shift-right-click stops tracking it without the menu. |
+| Quest | Open the quest log on its details, as the default tracker does (in a battleground or arena, only the map opens) | Link it in chat | Menu: Focus Quest, Stop Tracking, Show in Quest Log, Share Quest (in a group), Link to Chat, Copy Wowhead Link, Abandon Quest. Shift-right-click stops tracking it without the menu. |
 | Quest popup | Accept or turn in the quest | — | — |
 | Quest timer | Make it your Active quest | — | — |
 | World quest / bonus objective | — | Link it in chat | — |
@@ -202,6 +203,19 @@ To place it yourself, unlock the frame, drag the title bar to move it and drag a
 Turn on **Auto Fit Tracker Height** and the tracker is only as tall as what it's showing, so there's no empty space under the last entry. The Height slider becomes **Max Height**: the tracker never grows past it, and the list scrolls once it's full. While it's on, dragging a bottom corner changes only the width. It works with Match Game Tracker too, with the game's tracker setting the Max Height.
 
 The tracker can also be hidden in instances, in combat, or while nothing is tracked.
+
+### In battlegrounds and arenas
+
+In a battleground or arena, only the tracker panel runs. Your quests are still listed and kept up to date, but these pause until you leave:
+
+- Nameplate highlights
+- Map pin rings and the quest area marker
+- Auto-track nearby quests and track completed quests (your tracked quests stay as they are)
+- Follow the Arrow's super-tracking
+- The Scenarios section and quest popups
+- Opening the quest log from a quest click: the map opens the way M opens it
+
+The game's own tracker is switched off there as well, and comes back when you leave or turn TrackerPlus off. It keeps running behind TrackerPlus, and in battlegrounds it caused "Auras cannot be accessed when secret while tainted by 'TrackerPlus'" errors.
 
 ## World map pins
 

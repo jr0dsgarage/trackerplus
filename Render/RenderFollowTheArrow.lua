@@ -322,7 +322,11 @@ local function EnsureFTARefreshHook()
     ftaRefreshHooked = true
     hooksecurefunc(api.UI, "Refresh", function()
         if not addon.db.includeFTAQuests then return end
-        ApplyFTATracking(false)  -- guarded: no-ops if step hasn't changed
+        -- Not in battlegrounds and arenas (Battleground mode, Core.lua). A step that
+        -- changed meanwhile is applied on the first refresh after.
+        if not addon.inPvP then
+            ApplyFTATracking(false)  -- guarded: no-ops if step hasn't changed
+        end
         addon:RefreshDisplay()
     end)
 end

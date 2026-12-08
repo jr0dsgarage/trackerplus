@@ -11,7 +11,8 @@ local Print = TrackerPlus.Print
 
 function Nameplates:UpdateHighlight()
     -- Read by the selection border hook: when inactive, Blizzard's native border is left alone.
-    self.active = Nameplates.db.enabled
+    -- Off in battlegrounds and arenas (Battleground mode, Core.lua).
+    self.active = Nameplates.db.enabled and not TrackerPlus.inPvP
 
     if not self.active then
         self:ClearHighlights()

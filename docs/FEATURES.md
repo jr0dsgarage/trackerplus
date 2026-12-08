@@ -15,6 +15,7 @@ Here's what it does.
 - **Track completed quests.** One button tracks every quest that's ready to turn in. With auto-track's auto fill on, completed quests get your tracking slots first and the fill takes the rest. Completed quests are listed in their own Ready to Turn In section, above or below Quests, grouped by the zone you turn each one in or not grouped at all. Ones you tracked yourself stay in Quests too, and with auto-track on, so do ones in your zone or nearby; ones tracked only by track completed quests or auto fill are listed only there.
 - **Auto-minimize zones.** One button collapses every zone header except the one you're in. Zones open back up when you get there.
 - **Quest timers and popups.** Timed quests get a countdown, and auto-accept and auto-complete popups show up at the top of the tracker.
+- **Stays out of the way in PvP.** In battlegrounds and arenas only the tracker itself runs. Nameplate highlights, map pin rings, auto-track and the other extras pause until you leave.
 - **Click actions you'd expect.** Click to open the quest log, Shift-click to link, right-click for a menu (focus, untrack, share, copy a Wowhead link, abandon and so on), Shift-right-click to untrack a quest or recipe straight away. Quest item buttons and Find a Group buttons work like they do on the default tracker.
 
 ## Nameplate highlights

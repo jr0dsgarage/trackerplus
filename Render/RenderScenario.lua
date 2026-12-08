@@ -222,8 +222,10 @@ function addon:RenderScenarioSection()
 
     -- Detect active Blizzard scenario tracker (Delves, Scenarios, Dungeons). With the
     -- Scenarios setting off nothing is borrowed, and anything borrowed is handed back
-    -- below, exactly as when no scenario is running.
-    for _, name in ipairs(self.db.showScenarios and addon.SCENARIO_TRACKER_NAMES or {}) do
+    -- below, exactly as when no scenario is running. Likewise in battlegrounds and
+    -- arenas, where the game's tracker is left alone (Battleground mode, Core.lua).
+    local borrowScenarios = self.db.showScenarios and not self.inPvP
+    for _, name in ipairs(borrowScenarios and addon.SCENARIO_TRACKER_NAMES or {}) do
         local tracker = _G[name]
         local contents = tracker and tracker.ContentsFrame
         if contents then
